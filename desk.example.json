@@ -1,0 +1,25 @@
+{
+  "_說明": "會議助手公司小程式版的設定。金鑰不在這個檔裡，存在 Windows 認證管理員。平常不用手改，重新設定一次就會重新產生：在會議助手的資料夾開終端機，執行 .\\desk-start.cmd --setup",
+  "version": 1,
+  "gateway": "https://llm.example.internal/v1",
+  "allow_http": false,
+  "port": 8780,
+  "data_dir": "C:/Users/you/AppData/Local/meeting_tool_desk/data",
+  "stt": {
+    "model": "whisper",
+    "response_format": "verbose_json",
+    "mime": "audio/wav",
+    "send_language": true,
+    "send_prompt": true,
+    "timeout_sec": 20
+  },
+  "chat": {
+    "model": "chat-model-example",
+    "summary_model": "",
+    "context_tokens": 32000,
+    "json_mode": "json_schema",
+    "thinking_off": "chat_template_kwargs",
+    "thinks": false,
+    "timeout_sec": 60
+  }
+}

@@ -1,0 +1,2005 @@
+{
+ "api": [
+  [
+   "GET",
+   "/api/snapshot",
+   null,
+   [
+    "通行碼"
+   ],
+   200,
+   {
+    "after": null,
+    "error": "",
+    "hidden": [],
+    "items": [],
+    "key": {
+     "configured": true,
+     "host": "api.anthropic.com",
+     "source": "keyring"
+    },
+    "marks": [],
+    "meeting_id": null,
+    "meta": {},
+    "pins": [],
+    "project": null,
+    "questions": [],
+    "recaps": [],
+    "remote": {
+     "enabled": false
+    },
+    "screen_uses": [],
+    "screens": [],
+    "searches": [],
+    "segments": [],
+    "status": null,
+    "summary": null,
+    "summary_job": null,
+    "translations": {},
+    "type": "snapshot",
+    "view": false
+   }
+  ],
+  [
+   "GET",
+   "/api/snapshot",
+   null,
+   [],
+   401,
+   {
+    "detail": "通行碼不對"
+   }
+  ],
+  [
+   "GET",
+   "/api/snapshot",
+   null,
+   [
+    "錯的通行碼"
+   ],
+   401,
+   {
+    "detail": "通行碼不對"
+   }
+  ],
+  [
+   "GET",
+   "/api/snapshot",
+   null,
+   [
+    "Origin",
+    "通行碼"
+   ],
+   403,
+   {
+    "detail": "不允許的來源"
+   }
+  ],
+  [
+   "GET",
+   "/",
+   null,
+   [
+    "Origin"
+   ],
+   403,
+   {
+    "detail": "不允許的來源"
+   }
+  ],
+  [
+   "GET",
+   "/",
+   null,
+   [
+    "Host"
+   ],
+   403,
+   {
+    "detail": "不允許的 Host"
+   }
+  ],
+  [
+   "GET",
+   "/api/key",
+   null,
+   [
+    "通行碼"
+   ],
+   200,
+   {
+    "configured": true,
+    "host": "api.anthropic.com",
+    "source": "keyring"
+   }
+  ],
+  [
+   "GET",
+   "/api/meetings",
+   null,
+   [
+    "通行碼"
+   ],
+   200,
+   []
+  ],
+  [
+   "GET",
+   "/api/unfinished",
+   null,
+   [
+    "通行碼"
+   ],
+   200,
+   []
+  ],
+  [
+   "GET",
+   "/api/glossaries",
+   null,
+   [
+    "通行碼"
+   ],
+   200,
+   [
+    "llm"
+   ]
+  ],
+  [
+   "GET",
+   "/api/remote/token",
+   null,
+   [
+    "X-Remote"
+   ],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/remote.js",
+   null,
+   [],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/recorder.js",
+   null,
+   [],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/rec-worklet.js",
+   null,
+   [],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/pc-capture.js",
+   null,
+   [],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/api/room/state",
+   null,
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "GET",
+   "/api/desk",
+   null,
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "Not Found"
+   }
+  ],
+  [
+   "POST",
+   "/api/terms/check",
+   {
+    "terms": [
+     "Kubernetes",
+     " PostgreSQL "
+    ]
+   },
+   [
+    "通行碼"
+   ],
+   200,
+   [
+    "error",
+    "max",
+    "ok",
+    "terms",
+    "tokens"
+   ]
+  ],
+  [
+   "POST",
+   "/api/ask",
+   {
+    "text": "現在在講什麼？"
+   },
+   [
+    "通行碼"
+   ],
+   409,
+   {
+    "detail": "會議進行中、分析選 Claude 時才能提問"
+   }
+  ],
+  [
+   "POST",
+   "/api/mark",
+   {
+    "note": ""
+   },
+   [
+    "通行碼"
+   ],
+   409,
+   {
+    "detail": "會議進行中才能標記"
+   }
+  ],
+  [
+   "POST",
+   "/api/stop",
+   {},
+   [
+    "通行碼"
+   ],
+   200,
+   {
+    "ok": true
+   }
+  ],
+  [
+   "POST",
+   "/api/live/start",
+   {
+    "analysis": "company",
+    "sources": [
+     "sys"
+    ]
+   },
+   [
+    "通行碼"
+   ],
+   400,
+   {
+    "detail": "分析只能是 claude 或 none"
+   }
+  ],
+  [
+   "POST",
+   "/api/live/start",
+   {
+    "analysis": "desk",
+    "sources": [
+     "sys"
+    ]
+   },
+   [
+    "通行碼"
+   ],
+   400,
+   {
+    "detail": "分析只能是 claude 或 none"
+   }
+  ],
+  [
+   "POST",
+   "/api/live/start",
+   {
+    "language": "jp"
+   },
+   [
+    "通行碼"
+   ],
+   400,
+   {
+    "detail": "語言只能是 zh 或 en"
+   }
+  ],
+  [
+   "POST",
+   "/api/live/start",
+   {
+    "sources": [
+     "room"
+    ]
+   },
+   [
+    "通行碼"
+   ],
+   400,
+   {
+    "detail": "缺少手機收音的設定（room）"
+   }
+  ],
+  [
+   "POST",
+   "/api/live/start",
+   {
+    "analysis": "none",
+    "screen_send": true,
+    "sources": [
+     "sys"
+    ]
+   },
+   [
+    "通行碼"
+   ],
+   400,
+   {
+    "detail": "不連網時截圖不會送出；要送給 Claude 請把分析改成 Claude"
+   }
+  ],
+  [
+   "GET",
+   "/api/meetings/999/summary/estimate",
+   null,
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "沒有這場會議"
+   }
+  ],
+  [
+   "GET",
+   "/api/meetings/999/export",
+   null,
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "沒有這場會議"
+   }
+  ],
+  [
+   "POST",
+   "/api/recover",
+   {
+    "meeting_id": 999
+   },
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "這場會議不需要補做辨識"
+   }
+  ],
+  [
+   "POST",
+   "/api/open",
+   {
+    "meeting_id": 999
+   },
+   [
+    "通行碼"
+   ],
+   404,
+   {
+    "detail": "沒有這場會議"
+   }
+  ]
+ ],
+ "check": [
+  [
+   "大家好，今天開會。",
+   3.0,
+   "zh",
+   null
+  ],
+  [
+   "",
+   3.0,
+   "zh",
+   "empty"
+  ],
+  [
+   "  。 ！",
+   3.0,
+   "zh",
+   "empty"
+  ],
+  [
+   "謝謝觀看",
+   2.0,
+   "zh",
+   "blacklist"
+  ],
+  [
+   "謝謝觀看！下次見",
+   2.0,
+   "zh",
+   "blacklist"
+  ],
+  [
+   "謝謝觀看這一段影片之後我們來討論",
+   4.0,
+   "zh",
+   null
+  ],
+  [
+   "Thanks for watching!",
+   2.0,
+   "en",
+   "blacklist"
+  ],
+  [
+   "字幕由 Amara.org 社群提供",
+   2.0,
+   "zh",
+   null
+  ],
+  [
+   "請不吝點贊 訂閱 轉發 打賞支持明鏡與點點欄目",
+   4.0,
+   "zh",
+   null
+  ],
+  [
+   "好好好好好好好好",
+   3.0,
+   "zh",
+   "repetitive"
+  ],
+  [
+   "好好好好好好好好",
+   3.0,
+   "zh",
+   null
+  ],
+  [
+   "嗯",
+   3.0,
+   "zh",
+   "no_speech"
+  ],
+  [
+   "嗯",
+   3.0,
+   "zh",
+   null
+  ],
+  [
+   "嗯",
+   3.0,
+   "zh",
+   null
+  ],
+  [
+   "對",
+   0.8,
+   "zh",
+   "short_low_conf"
+  ],
+  [
+   "對",
+   1.0,
+   "zh",
+   null
+  ],
+  [
+   "對",
+   0.8,
+   "zh",
+   null
+  ],
+  [
+   "好 OK",
+   1.2,
+   "en",
+   "wrong_language"
+  ],
+  [
+   "好 OK",
+   1.5,
+   "en",
+   null
+  ],
+  [
+   "好 OK",
+   1.2,
+   "zh",
+   null
+  ],
+  [
+   "OK then",
+   1.2,
+   "en",
+   null
+  ],
+  [
+   "We agree. 我們同意這個做法，下週開始。",
+   5.0,
+   "en",
+   null
+  ]
+ ],
+ "claude_door": {
+  "returned": "假的回覆",
+  "seen": [
+   [
+    "with_options",
+    {
+     "timeout": 12.5
+    }
+   ],
+   [
+    "create",
+    {
+     "max_tokens": 5,
+     "model": "claude-haiku-5-5"
+    }
+   ]
+  ]
+ },
+ "dest": {
+  "label": {
+   "anthropic": "Anthropic",
+   "broken_json": "不明的主機",
+   "empty": "沒有送出",
+   "legacy_claude": "Anthropic",
+   "legacy_other": "沒有送出",
+   "not_a_dict": "不明的主機",
+   "offline": "沒有送出",
+   "other_host": "proxy.example"
+  },
+  "needs_consent": {
+   "anthropic": false,
+   "broken_json": true,
+   "empty": true,
+   "legacy_claude": false,
+   "legacy_other": true,
+   "not_a_dict": true,
+   "offline": true,
+   "other_host": true
+  },
+  "of": {
+   "anthropic": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "local": null,
+   "no_client": {
+    "host": "",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "none": null,
+   "proxy": {
+    "host": "proxy.example",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   }
+  },
+  "recorded": {
+   "anthropic": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "broken_json": {
+    "host": "",
+    "model": "claude-haiku-5-5",
+    "provider": ""
+   },
+   "empty": null,
+   "legacy_claude": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-4-5",
+    "provider": "anthropic"
+   },
+   "legacy_other": null,
+   "not_a_dict": {
+    "host": "",
+    "model": "claude-haiku-5-5",
+    "provider": ""
+   },
+   "offline": null,
+   "other_host": {
+    "host": "proxy.example",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   }
+  },
+  "require": {
+   "anthropic/anthropic": null,
+   "anthropic/local": null,
+   "anthropic/no_client": "這場開會時送到 Anthropic，現在連到的是 不明的主機；沒有把內容送過去",
+   "anthropic/none": null,
+   "anthropic/proxy": "這場開會時送到 Anthropic，現在連到的是 proxy.example；沒有把內容送過去",
+   "broken_json/anthropic": "這場開會時送到 不明的主機，現在連到的是 Anthropic；沒有把內容送過去",
+   "broken_json/local": null,
+   "broken_json/no_client": "這場開會時送到 不明的主機，現在連到的是 不明的主機；沒有把內容送過去",
+   "broken_json/none": null,
+   "broken_json/proxy": "這場開會時送到 不明的主機，現在連到的是 proxy.example；沒有把內容送過去",
+   "empty/anthropic": "這場沒有記下開會時送到哪裡，現在連到的是 Anthropic；沒有把內容送過去",
+   "empty/local": null,
+   "empty/no_client": "這場沒有記下開會時送到哪裡，現在連到的是 不明的主機；沒有把內容送過去",
+   "empty/none": null,
+   "empty/proxy": "這場沒有記下開會時送到哪裡，現在連到的是 proxy.example；沒有把內容送過去",
+   "legacy_claude/anthropic": null,
+   "legacy_claude/local": null,
+   "legacy_claude/no_client": "這場開會時送到 Anthropic，現在連到的是 不明的主機；沒有把內容送過去",
+   "legacy_claude/none": null,
+   "legacy_claude/proxy": "這場開會時送到 Anthropic，現在連到的是 proxy.example；沒有把內容送過去",
+   "legacy_other/anthropic": "這場沒有記下開會時送到哪裡，現在連到的是 Anthropic；沒有把內容送過去",
+   "legacy_other/local": null,
+   "legacy_other/no_client": "這場沒有記下開會時送到哪裡，現在連到的是 不明的主機；沒有把內容送過去",
+   "legacy_other/none": null,
+   "legacy_other/proxy": "這場沒有記下開會時送到哪裡，現在連到的是 proxy.example；沒有把內容送過去",
+   "not_a_dict/anthropic": "這場開會時送到 不明的主機，現在連到的是 Anthropic；沒有把內容送過去",
+   "not_a_dict/local": null,
+   "not_a_dict/no_client": "這場開會時送到 不明的主機，現在連到的是 不明的主機；沒有把內容送過去",
+   "not_a_dict/none": null,
+   "not_a_dict/proxy": "這場開會時送到 不明的主機，現在連到的是 proxy.example；沒有把內容送過去",
+   "offline/anthropic": "這場沒有記下開會時送到哪裡，現在連到的是 Anthropic；沒有把內容送過去",
+   "offline/local": null,
+   "offline/no_client": "這場沒有記下開會時送到哪裡，現在連到的是 不明的主機；沒有把內容送過去",
+   "offline/none": null,
+   "offline/proxy": "這場沒有記下開會時送到哪裡，現在連到的是 proxy.example；沒有把內容送過去",
+   "other_host/anthropic": "這場開會時送到 proxy.example，現在連到的是 Anthropic；沒有把內容送過去",
+   "other_host/local": null,
+   "other_host/no_client": "這場開會時送到 proxy.example，現在連到的是 不明的主機；沒有把內容送過去",
+   "other_host/none": null,
+   "other_host/proxy": null
+  },
+  "same": {
+   "anthropic/anthropic": true,
+   "anthropic/local": false,
+   "anthropic/no_client": false,
+   "anthropic/none": false,
+   "anthropic/proxy": false,
+   "broken_json/anthropic": false,
+   "broken_json/local": false,
+   "broken_json/no_client": false,
+   "broken_json/none": false,
+   "broken_json/proxy": false,
+   "empty/anthropic": false,
+   "empty/local": false,
+   "empty/no_client": false,
+   "empty/none": false,
+   "empty/proxy": false,
+   "legacy_claude/anthropic": true,
+   "legacy_claude/local": false,
+   "legacy_claude/no_client": false,
+   "legacy_claude/none": false,
+   "legacy_claude/proxy": false,
+   "legacy_other/anthropic": false,
+   "legacy_other/local": false,
+   "legacy_other/no_client": false,
+   "legacy_other/none": false,
+   "legacy_other/proxy": false,
+   "not_a_dict/anthropic": false,
+   "not_a_dict/local": false,
+   "not_a_dict/no_client": false,
+   "not_a_dict/none": false,
+   "not_a_dict/proxy": false,
+   "offline/anthropic": false,
+   "offline/local": false,
+   "offline/no_client": false,
+   "offline/none": false,
+   "offline/proxy": false,
+   "other_host/anthropic": false,
+   "other_host/local": false,
+   "other_host/no_client": false,
+   "other_host/none": false,
+   "other_host/proxy": true
+  }
+ },
+ "home_denied_at_desk": [
+  [
+   "POST",
+   "/api/replay",
+   {
+    "meeting_id": 999
+   },
+   422,
+   {
+    "detail": [
+     {
+      "input": {
+       "meeting_id": 999
+      },
+      "loc": [
+       "body",
+       "source"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+     }
+    ]
+   }
+  ],
+  [
+   "POST",
+   "/api/pins/check",
+   {
+    "files": []
+   },
+   422,
+   {
+    "detail": [
+     {
+      "input": {
+       "files": []
+      },
+      "loc": [
+       "body",
+       "name"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+     },
+     {
+      "input": {
+       "files": []
+      },
+      "loc": [
+       "body",
+       "data"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+     }
+    ]
+   }
+  ],
+  [
+   "POST",
+   "/api/project/check",
+   {
+    "path": ""
+   },
+   400,
+   {
+    "detail": "請輸入資料夾的路徑"
+   }
+  ],
+  [
+   "GET",
+   "/api/projects",
+   null,
+   200,
+   []
+  ],
+  [
+   "POST",
+   "/api/project/delete",
+   {
+    "id": "nope"
+   },
+   400,
+   {
+    "detail": "索引編號不對"
+   }
+  ],
+  [
+   "GET",
+   "/api/screen/windows",
+   null,
+   200,
+   {
+    "windows": []
+   }
+  ],
+  [
+   "POST",
+   "/api/screen/preview/drop",
+   {},
+   422,
+   {
+    "detail": [
+     {
+      "input": {},
+      "loc": [
+       "body",
+       "preview_id"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+     }
+    ]
+   }
+  ],
+  [
+   "POST",
+   "/api/screen/stop",
+   {},
+   409,
+   {
+    "detail": "目前沒有進行中的會議"
+   }
+  ],
+  [
+   "GET",
+   "/api/screens/1",
+   null,
+   404,
+   {
+    "detail": "沒有這張截圖"
+   }
+  ],
+  [
+   "POST",
+   "/api/room/abandon",
+   {},
+   422,
+   {
+    "detail": [
+     {
+      "input": {},
+      "loc": [
+       "body",
+       "meeting_id"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+     }
+    ]
+   }
+  ]
+ ],
+ "index_headers": {
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-type": "text/html; charset=utf-8",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff"
+ },
+ "index_static_sha": "b535ec56aff484ea003826b19e8e63c4d888c543f0f3693e6b6055a60ccbb1c7",
+ "main": {
+  "lines": [
+   "面板：http://127.0.0.1:8765/#token=<通行碼>",
+   "這個網址含通行碼，只在這台電腦上有效，每次啟動都會換。",
+   "面板已關閉。"
+  ],
+  "uvicorn": [
+   [
+    "config",
+    {
+     "log_level": "warning"
+    }
+   ],
+   [
+    "run",
+    [
+     "127.0.0.1"
+    ]
+   ]
+  ]
+ },
+ "meeting": {
+  "actions": [
+   [
+    "mark",
+    40.0,
+    "{\"note\": \"要追蹤 資料庫\"}"
+   ],
+   [
+    "ask",
+    70.0,
+    "{\"text\": \"資料庫要換成什麼？\"}"
+   ],
+   [
+    "hide_item",
+    70.0,
+    "{\"item_id\": 1}"
+   ]
+  ],
+  "after": {
+   "dest": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "duration": 97.1,
+   "ended": true,
+   "llm": "claude-haiku-5-5",
+   "meeting_id": 1,
+   "mode": "live",
+   "reason": "",
+   "replay_of": "",
+   "started_at": "2026-01-05T01:30:00+00:00",
+   "title": "系統週會"
+  },
+  "analysis_company": [
+   400,
+   {
+    "detail": "分析只能是 claude 或 none"
+   }
+  ],
+  "calls": {
+   "ask_calls": [
+    [
+     70.0,
+     "ok",
+     "claude-haiku-5-5",
+     "d198bbb7c9e4f0e3"
+    ]
+   ],
+   "dedup_calls": [
+    [
+     null,
+     "ok",
+     "claude-haiku-5-5",
+     "0a1621d8e1cbe421"
+    ]
+   ],
+   "llm_calls": [
+    [
+     30.0,
+     "ok",
+     "claude-haiku-5-5",
+     "e2d35287cb4ce61b"
+    ],
+    [
+     60.0,
+     "ok",
+     "claude-haiku-5-5",
+     "51267e76e57531d7"
+    ],
+    [
+     90.0,
+     "ok",
+     "claude-haiku-5-5",
+     "55bd5be95a3c8a18"
+    ],
+    [
+     120.0,
+     "ok",
+     "claude-haiku-5-5",
+     "b736ac0a1c9d1faa"
+    ]
+   ],
+   "recap_calls": [
+    [
+     97.0,
+     "ok",
+     "claude-haiku-5-5",
+     "522413bdec26a7a2"
+    ]
+   ],
+   "translate_calls": [
+    [
+     14.7,
+     "ok",
+     "claude-haiku-5-5",
+     "7ccb577d5579241a"
+    ],
+    [
+     50.2,
+     "ok",
+     "claude-haiku-5-5",
+     "59c2ee7d0c34dcf5"
+    ]
+   ]
+  },
+  "chunks": [
+   [
+    "sys",
+    0
+   ],
+   [
+    "sys",
+    0
+   ],
+   [
+    "sys",
+    1
+   ],
+   [
+    "sys",
+    1
+   ]
+  ],
+  "estimate": {
+   "content_hash": "eb20a01de851807da5c8ca227a58adcdd7e467beb9dd27300d6029552ac3c2ba",
+   "estimate": {
+    "chars": 541,
+    "masked": 0,
+    "segments": 20,
+    "tokens_in": 3082,
+    "usd_high": 0.19,
+    "usd_low": 0.1
+   },
+   "host": "api.anthropic.com",
+   "key": {
+    "configured": true,
+    "host": "api.anthropic.com",
+    "source": "keyring"
+   },
+   "llm": "claude-haiku-5-5",
+   "marks": 1,
+   "meeting_id": 1,
+   "model": "claude-opus-5-5",
+   "needs_consent": false,
+   "questions": 1,
+   "reason": "",
+   "terms": 2,
+   "todo_sec": 0
+  },
+  "export_final_sha": "aa1859e9503e563f44465c0d193ccc65206b8e300d26338f107eda932a7e103c",
+  "export_http": [
+   200,
+   "<日期> 系統週會.md",
+   "962ac237d2f32c73f5b24982d15a01b2628f4f9ca29a64a77d8a860d05767986"
+  ],
+  "export_sha": "8457a52ce36e737ff8b67a1dad5e73c55cfad947cd04c53b20d44981cddd06b6",
+  "export_summary": [
+   200,
+   "030c6c7d8d4e5c1e1de9f5bd27ac09a01b5ab1114c2c122f3f00819de4b5b420"
+  ],
+  "filtered": [
+   [
+    "blacklist",
+    "謝謝觀看！"
+   ],
+   [
+    "empty",
+    ""
+   ],
+   [
+    "repetitive",
+    "好好好好好好好好好好好好"
+   ]
+  ],
+  "hide": [
+   200
+  ],
+  "live_status_keys": [
+   "ask",
+   "asr_error",
+   "asr_filtered",
+   "asr_lag",
+   "asr_queue",
+   "asr_skip_offer",
+   "cache_saved_usd",
+   "catching_up",
+   "clock_resets",
+   "consecutive_failures",
+   "cost_usd",
+   "dedup_errors",
+   "dest",
+   "device_reopens",
+   "devices",
+   "gave_up_segments",
+   "items",
+   "last_error",
+   "last_round_ok",
+   "last_round_t",
+   "llm",
+   "meeting_t",
+   "offline",
+   "padded_sec",
+   "paused",
+   "paused_at",
+   "recap",
+   "recap_error",
+   "recap_given_up",
+   "recaps",
+   "rounds",
+   "running",
+   "screen_rejected",
+   "screen_send",
+   "segments",
+   "sends_data",
+   "tr_done",
+   "tr_error",
+   "tr_given_up",
+   "tr_pending",
+   "translate",
+   "unanalyzed",
+   "usage"
+  ],
+  "mark": {
+   "id": 1,
+   "n": 1,
+   "t": 40.0
+  },
+  "meetings": [
+   {
+    "audio_mb": 3.1,
+    "created_at": "<每次不同>",
+    "duration": 97.1,
+    "ended": true,
+    "has_summary": true,
+    "id": 1,
+    "items": 6,
+    "llm": "claude-haiku-5-5",
+    "mode": "live",
+    "origin": "",
+    "replay_of": "",
+    "segments": 20,
+    "source_title": "",
+    "started_at": "2026-01-05T01:30:00+00:00",
+    "title": "系統週會"
+   }
+  ],
+  "meta": {
+   "asr": "breeze-asr-25",
+   "asr_complete": "1",
+   "created_at": "<每次不同>",
+   "dest": "{\"provider\": \"anthropic\", \"host\": \"api.anthropic.com\", \"model\": \"claude-haiku-5-5\"}",
+   "devices": "{\"sys\": \"home.wav\"}",
+   "ended_at": "2026-01-05T01:31:40+00:00",
+   "flush_from": "120.0",
+   "glossary": "llm",
+   "hotword_tokens": "6",
+   "hotwords": "Kubernetes PostgreSQL",
+   "language": "zh",
+   "llm": "claude-haiku-5-5",
+   "mode": "live",
+   "prompt_version": "p3-4",
+   "recap": "rc-1",
+   "schema_version": "10",
+   "started_at": "2026-01-05T01:30:00+00:00",
+   "terms": "[\"Kubernetes\", \"PostgreSQL\"]",
+   "title": "系統週會",
+   "translate": "claude-haiku-5-5"
+  },
+  "meta_keys": [
+   "asr",
+   "asr_complete",
+   "created_at",
+   "dest",
+   "devices",
+   "ended_at",
+   "flush_from",
+   "glossary",
+   "hotword_tokens",
+   "hotwords",
+   "language",
+   "llm",
+   "mode",
+   "prompt_version",
+   "recap",
+   "schema_version",
+   "started_at",
+   "terms",
+   "title",
+   "translate"
+  ],
+  "meta_keys_sha": "c55d5c20b27b90957ebf1a8b09a49c1ba0a546c1f9defcfa3d1bf14df68447dc",
+  "model_calls": {
+   "analyze": 5,
+   "answer": 1,
+   "dedup": 1,
+   "recap": 2,
+   "summary": 1,
+   "translate": 2
+  },
+  "notices_live": [
+   [
+    "notice",
+    "載入辨識模型中，約需 10 秒"
+   ]
+  ],
+  "recognizer_saw": [
+   [
+    "zh",
+    "Kubernetes PostgreSQL"
+   ],
+   20
+  ],
+  "recover_calls": {
+   "ask_calls": [],
+   "dedup_calls": [],
+   "llm_calls": [
+    [
+     180.0,
+     "ok",
+     "claude-haiku-5-5",
+     "66da9d028c3d31d5"
+    ]
+   ],
+   "recap_calls": [
+    [
+     null,
+     "ok",
+     "claude-haiku-5-5",
+     "e4bfadad78318780"
+    ]
+   ],
+   "translate_calls": []
+  },
+  "recover_chunks": [
+   [
+    "sys",
+    1
+   ],
+   [
+    "sys",
+    1
+   ],
+   [
+    "sys",
+    1
+   ],
+   [
+    "sys",
+    1
+   ]
+  ],
+  "recover_failed": [
+   [
+    "notice",
+    "補做第 1 場：sys：20 句待檢查"
+   ],
+   [
+    "error",
+    "補做辨識失敗：RuntimeError: 顯示卡記憶體不夠"
+   ]
+  ],
+  "recover_meta_keys": [
+   "recovered",
+   "recovered_analysis"
+  ],
+  "recover_ok": [
+   [
+    "notice",
+    "補做第 1 場：sys：20 句待檢查"
+   ],
+   [
+    "notice",
+    "補做第 1 場：sys：已補 1 句（檢查到第 4／20 句）"
+   ],
+   [
+    "notice",
+    "補做第 1 場：sys：已補 2 句（檢查到第 6／20 句）"
+   ],
+   [
+    "notice",
+    "補做第 1 場：sys：已補 3 句（檢查到第 7／20 句）"
+   ],
+   [
+    "notice",
+    "補做第 1 場：sys：已補 4 句（檢查到第 13／20 句）"
+   ],
+   [
+    "notice",
+    "第 1 場補做完成：新增 4 句，已有的 16 句略過"
+   ],
+   [
+    "notice",
+    "第 1 場補做完成：新增 4 句，已有的 16 句略過。補分析第 1／1 段（逐字稿送到 Anthropic）"
+   ],
+   [
+    "notice",
+    "第 1 場補做完成：新增 4 句，已有的 16 句略過。補重點彙整（逐字稿送到 Anthropic）"
+   ],
+   [
+    "notice",
+    "第 1 場補做完成：新增 4 句，已有的 16 句略過。補分析 1 段，新增 0 則，補重點 1 則，花費 $0.0003"
+   ]
+  ],
+  "recover_segments": [
+   [
+    5,
+    28.0,
+    31.008,
+    "skip",
+    "〔這 3 秒辨識失敗，會後可補做辨識〕"
+   ],
+   [
+    18,
+    15.488,
+    18.016,
+    "recovered",
+    "第 21 句：這個部分下次再繼續討論。"
+   ],
+   [
+    19,
+    22.976,
+    26.528,
+    "recovered",
+    "第 22 句：這個部分下次再繼續討論。"
+   ],
+   [
+    20,
+    28.0,
+    31.008,
+    "recovered",
+    "第 23 句：這個部分下次再繼續討論。"
+   ],
+   [
+    21,
+    60.992,
+    64.512,
+    "recovered",
+    "第 24 句：這個部分下次再繼續討論。"
+   ]
+  ],
+  "segments": [
+   [
+    1,
+    "sys",
+    0.992,
+    4.0,
+    "final",
+    "pause",
+    null,
+    "今天先看示範系統的進度，上週說的匯入功能已經做完了。"
+   ],
+   [
+    2,
+    "sys",
+    5.472,
+    9.504,
+    "final",
+    "pause",
+    null,
+    "接下來要決定資料庫要不要換成 PostgreSQL，現在的寫入速度不太夠。"
+   ],
+   [
+    3,
+    "sys",
+    10.976,
+    14.016,
+    "final",
+    "pause",
+    null,
+    "We should measure the write latency before we decide anything."
+   ],
+   [
+    4,
+    "sys",
+    19.488,
+    21.504,
+    "final",
+    "pause",
+    null,
+    "另外 prompt 的長度也要控制，不然每一輪的 token 會太多。"
+   ],
+   [
+    5,
+    "sys",
+    28.0,
+    31.008,
+    "skip",
+    "failed",
+    null,
+    "〔這 3 秒辨識失敗，會後可補做辨識〕"
+   ],
+   [
+    6,
+    "sys",
+    32.48,
+    41.48,
+    "final",
+    "max",
+    null,
+    "部署的部分，Kubernetes 的腳本要一起更新，不然新版本上不去，這件事請第一小組在下週三之前完成。"
+   ],
+   [
+    7,
+    "sys",
+    41.48,
+    44.512,
+    "final",
+    "pause",
+    null,
+    "測試報告也要一起交。"
+   ],
+   [
+    8,
+    "sys",
+    46.496,
+    49.504,
+    "final",
+    "pause",
+    null,
+    "The agent keeps calling the same tool, so we need a retry limit."
+   ],
+   [
+    9,
+    "sys",
+    50.976,
+    55.008,
+    "final",
+    "pause",
+    null,
+    "客服那邊回報匯出的檔案有亂碼，要先查是哪一個步驟出的問題。"
+   ],
+   [
+    10,
+    "sys",
+    56.48,
+    59.52,
+    "final",
+    "pause",
+    null,
+    "如果是編碼的問題，就統一改成 UTF-8。"
+   ],
+   [
+    11,
+    "sys",
+    65.984,
+    69.024,
+    "final",
+    "pause",
+    null,
+    "下一次會議改到星期四下午兩點。"
+   ],
+   [
+    12,
+    "sys",
+    70.496,
+    74.528,
+    "final",
+    "pause",
+    null,
+    "第 15 句：這個部分下次再繼續討論。"
+   ],
+   [
+    13,
+    "sys",
+    76.0,
+    79.008,
+    "final",
+    "pause",
+    null,
+    "第 16 句：這個部分下次再繼續討論。"
+   ],
+   [
+    14,
+    "sys",
+    80.48,
+    83.008,
+    "final",
+    "pause",
+    null,
+    "第 17 句：這個部分下次再繼續討論。"
+   ],
+   [
+    15,
+    "sys",
+    84.48,
+    87.52,
+    "final",
+    "pause",
+    null,
+    "第 18 句：這個部分下次再繼續討論。"
+   ],
+   [
+    16,
+    "sys",
+    88.992,
+    93.024,
+    "final",
+    "pause",
+    null,
+    "第 19 句：這個部分下次再繼續討論。"
+   ],
+   [
+    17,
+    "sys",
+    94.496,
+    97.088,
+    "final",
+    "flush",
+    null,
+    "第 20 句：這個部分下次再繼續討論。"
+   ]
+  ],
+  "snapshot_keys": [
+   "after",
+   "error",
+   "hidden",
+   "items",
+   "key",
+   "marks",
+   "meeting_id",
+   "meta",
+   "pins",
+   "project",
+   "questions",
+   "recaps",
+   "remote",
+   "screen_uses",
+   "screens",
+   "searches",
+   "segments",
+   "status",
+   "summary",
+   "summary_job",
+   "translations",
+   "type",
+   "view"
+  ],
+  "snapshot_sha": "6a86ef89b434c09a78552d1d8d5b85ac9cb6fa41d2c2d581a7e73a576b5418aa",
+  "start": {
+   "meeting_id": 1
+  },
+  "status": {
+   "ask": false,
+   "asr_error": "RuntimeError: boom",
+   "asr_filtered": 3,
+   "asr_lag": 0.0,
+   "asr_queue": 0,
+   "asr_skip_offer": false,
+   "cache_saved_usd": 0.0,
+   "catching_up": false,
+   "clock_resets": {
+    "sys": 0
+   },
+   "consecutive_failures": 0,
+   "cost_usd": 0.001005,
+   "dedup_errors": 0,
+   "dest": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "device_reopens": 0,
+   "devices": {
+    "sys": "home.wav"
+   },
+   "gave_up_segments": 0,
+   "items": 6,
+   "last_error": "",
+   "last_round_ok": true,
+   "last_round_t": 120.0,
+   "llm": "claude-haiku-5-5",
+   "meeting_t": 97.0,
+   "offline": false,
+   "padded_sec": {
+    "sys": 0.0
+   },
+   "paused": false,
+   "paused_at": null,
+   "recap": "rc-1",
+   "recap_error": "",
+   "recap_given_up": 0,
+   "recaps": 1,
+   "rounds": 4,
+   "running": false,
+   "screen_rejected": 0,
+   "screen_send": false,
+   "segments": 17,
+   "sends_data": true,
+   "stopping": false,
+   "tr_done": 2,
+   "tr_error": "",
+   "tr_given_up": 0,
+   "tr_pending": 0,
+   "translate": "claude-haiku-5-5",
+   "unanalyzed": 0,
+   "usage": {
+    "analysis": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 4800,
+     "output": 320
+    },
+    "ask": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 1000,
+     "output": 50
+    },
+    "dedup": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 300,
+     "output": 20
+    },
+    "recap": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 900,
+     "output": 60
+    },
+    "translate": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "input": 400,
+     "output": 80
+    }
+   }
+  },
+  "status_keys": [
+   "ask",
+   "asr_error",
+   "asr_filtered",
+   "asr_lag",
+   "asr_queue",
+   "asr_skip_offer",
+   "cache_saved_usd",
+   "catching_up",
+   "clock_resets",
+   "consecutive_failures",
+   "cost_usd",
+   "dedup_errors",
+   "dest",
+   "device_reopens",
+   "devices",
+   "gave_up_segments",
+   "items",
+   "last_error",
+   "last_round_ok",
+   "last_round_t",
+   "llm",
+   "meeting_t",
+   "offline",
+   "padded_sec",
+   "paused",
+   "paused_at",
+   "recap",
+   "recap_error",
+   "recap_given_up",
+   "recaps",
+   "rounds",
+   "running",
+   "screen_rejected",
+   "screen_send",
+   "segments",
+   "sends_data",
+   "stopping",
+   "tr_done",
+   "tr_error",
+   "tr_given_up",
+   "tr_pending",
+   "translate",
+   "unanalyzed",
+   "usage"
+  ],
+  "summary_input": {
+   "effort": "medium",
+   "keys": [
+    "duration",
+    "effort",
+    "gaps",
+    "marks",
+    "mic_only",
+    "model",
+    "note",
+    "prompt_version",
+    "questions",
+    "redact_version",
+    "segments",
+    "terms",
+    "title"
+   ],
+   "model": "claude-opus-5-5",
+   "sha": "eb20a01de851807da5c8ca227a58adcdd7e467beb9dd27300d6029552ac3c2ba"
+  },
+  "summary_job": [
+   [
+    1,
+    "running",
+    "thinking",
+    "api.anthropic.com",
+    "claude-opus-5-5"
+   ],
+   [
+    1,
+    "running",
+    "writing",
+    "api.anthropic.com",
+    "claude-opus-5-5"
+   ],
+   [
+    1,
+    "done",
+    "writing",
+    "api.anthropic.com",
+    "claude-opus-5-5"
+   ]
+  ],
+  "summary_start": [
+   202,
+   [
+    "ok"
+   ]
+  ],
+  "tables": [
+   "ask_calls",
+   "attachments",
+   "audio_chunks",
+   "dedup_calls",
+   "items",
+   "llm_calls",
+   "meta",
+   "project_data",
+   "recap_calls",
+   "recaps",
+   "screenshots",
+   "segments",
+   "sqlite_sequence",
+   "summaries",
+   "summary_calls",
+   "translate_calls",
+   "translations",
+   "user_actions"
+  ],
+  "unfinished": [
+   {
+    "audio_mb": 3.1,
+    "ended": true,
+    "id": 1,
+    "segments": 17,
+    "started_at": "2026-01-05T01:30:00+00:00",
+    "title": "系統週會",
+    "todo_chunks": 2,
+    "todo_sec": 60
+   }
+  ],
+  "unfinished_after": [],
+  "view_after": {
+   "dest": {
+    "host": "api.anthropic.com",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic"
+   },
+   "duration": 97.1,
+   "ended": true,
+   "llm": "claude-haiku-5-5",
+   "meeting_id": 1,
+   "mode": "live",
+   "reason": "",
+   "replay_of": "",
+   "started_at": "2026-01-05T01:30:00+00:00",
+   "title": "系統週會"
+  },
+  "view_keys": [
+   "after",
+   "error",
+   "hidden",
+   "items",
+   "key",
+   "marks",
+   "meeting_id",
+   "meta",
+   "pins",
+   "project",
+   "questions",
+   "recaps",
+   "remote",
+   "screen_uses",
+   "screens",
+   "searches",
+   "segments",
+   "status",
+   "summary",
+   "summary_job",
+   "translations",
+   "type",
+   "view"
+  ],
+  "view_sha": "648247555601f3e8c63f36dd6a41a27361f8c3f9234e72e5cc3bc3bbd30b7f50",
+  "view_status": {
+   "cost_meeting": 0.0013,
+   "cost_summary": 0.2,
+   "cost_unknown": 0,
+   "duration": 97.1,
+   "items": 6,
+   "llm": "claude-haiku-5-5",
+   "mode": "live",
+   "running": false,
+   "segments": 20,
+   "view": true
+  },
+  "view_summary_keys": [
+   "cost",
+   "created_at",
+   "data",
+   "dropped",
+   "effort",
+   "id",
+   "interrupted",
+   "model",
+   "note",
+   "origin",
+   "stale",
+   "usage",
+   "version"
+  ]
+ },
+ "routes": [
+  "GET /",
+  "GET /api/devices",
+  "GET /api/glossaries",
+  "GET /api/key",
+  "GET /api/meetings",
+  "GET /api/meetings/{mid}/export",
+  "GET /api/meetings/{mid}/summary/estimate",
+  "GET /api/projects",
+  "GET /api/remote/token",
+  "GET /api/room/state",
+  "GET /api/screen/preview/{preview_id}",
+  "GET /api/screen/windows",
+  "GET /api/screens/{shot_id}",
+  "GET /api/snapshot",
+  "GET /api/unfinished",
+  "GET /rec-worklet.js",
+  "GET /recorder.js",
+  "GET /remote.js",
+  "POST /api/action",
+  "POST /api/ask",
+  "POST /api/discard",
+  "POST /api/live/pause",
+  "POST /api/live/resume",
+  "POST /api/live/skip",
+  "POST /api/live/start",
+  "POST /api/mark",
+  "POST /api/meetings/{mid}/summary",
+  "POST /api/open",
+  "POST /api/pins/check",
+  "POST /api/project/check",
+  "POST /api/project/delete",
+  "POST /api/recover",
+  "POST /api/replay",
+  "POST /api/room/abandon",
+  "POST /api/room/upload",
+  "POST /api/screen/preview",
+  "POST /api/screen/preview/drop",
+  "POST /api/screen/start",
+  "POST /api/screen/stop",
+  "POST /api/stop",
+  "POST /api/terms/check",
+  "WS /ws"
+ ],
+ "sentences": {
+  "estimate": {
+   "content_hash": "97df6b6ee81da4b0e4c62497df6fbda7952039d43ee643668b9d08ca6dde5c21",
+   "estimate": {
+    "chars": 339,
+    "masked": 0,
+    "segments": 12,
+    "tokens_in": 2886,
+    "usd_high": 0.19,
+    "usd_low": 0.1
+   },
+   "host": "api.anthropic.com",
+   "key": {
+    "configured": true,
+    "host": "api.anthropic.com",
+    "source": "keyring"
+   },
+   "llm": "none",
+   "marks": 0,
+   "meeting_id": 1,
+   "model": "claude-opus-5-5",
+   "needs_consent": true,
+   "questions": 0,
+   "reason": "",
+   "terms": 0,
+   "todo_sec": 0
+  },
+  "export_summary": [
+   200,
+   "b3dddd429baded0ea0ad756b0cfb11955fe5512ea36c19e6827e16a069d5196d"
+  ],
+  "no_cloud": [
+   400,
+   {
+    "detail": "無法使用 Claude：沒有設定 Claude 的金鑰"
+   }
+  ],
+  "no_consent": [
+   400,
+   {
+    "detail": "這場開會時沒有把逐字稿送到 Anthropic（或連到的不是 Anthropic），請先勾選同意"
+   }
+  ],
+  "other_host": [
+   409,
+   {
+    "detail": "要送去的地方在你確認之後變了（現在是 api.anthropic.com，claude-opus-5-5），請重新確認"
+   }
+  ],
+  "summary_call_columns": [
+   "created_at",
+   "id",
+   "input",
+   "input_hash",
+   "latency_ms",
+   "model",
+   "origin",
+   "output",
+   "prompt_version",
+   "request",
+   "start_action_id",
+   "status",
+   "usage"
+  ],
+  "summary_calls": [
+   [
+    "ok",
+    "claude-opus-5-5",
+    "claude"
+   ]
+  ],
+  "with_consent": [
+   202,
+   {
+    "ok": true
+   }
+  ]
+ },
+ "summary_failure_call": {
+  "job_message": [
+   "error: RuntimeError: boom 呼叫失敗"
+  ],
+  "stored": [
+   [
+    "error: RuntimeError: boom 呼叫失敗",
+    "claude-opus-5-5"
+   ]
+  ],
+  "summary_pushed": [
+   "error: RuntimeError: boom 呼叫失敗"
+  ]
+ },
+ "summary_failure_store": {
+  "job_message": [
+   "error: RuntimeError: boom 存不進去"
+  ],
+  "stored": [],
+  "summary_pushed": []
+ },
+ "worker": {
+  "done_jobs": 4,
+  "error_after_each": [
+   "",
+   "RuntimeError: boom",
+   "RuntimeError: boom",
+   "RuntimeError: boom"
+  ],
+  "failed": [
+   2.0
+  ],
+  "results": [
+   [
+    1.0,
+    "第 1 句"
+   ],
+   [
+    3.0,
+    "第 3 句"
+   ],
+   [
+    4.0,
+    "第 4 句"
+   ]
+  ]
+ }
+}

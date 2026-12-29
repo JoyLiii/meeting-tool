@@ -1,0 +1,32 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.stackdump
+# 會議資料（錄音、逐字稿）：不放進版本控制
+data/
+# 語音辨識模型：自己下載、轉換（見 README「取得語音辨識模型」）；轉換時暫時用到的兩個資料夾也一樣
+models/
+convert-env/
+breeze-asr-25-hf/
+# 錄音、錄影檔
+*.wav
+*.m4a
+*.mp4
+*.mp3
+*.flac
+*.pcm
+*.webm
+# 設定檔和通行碼不放進版本控制（範例是 server.example.json、desk.example.json）
+server.json
+panel-token.txt
+desk.json
+desk-data/
+# 檔名很像設定檔的（server.json.txt、server (1).json、desk.json.bak 這類）程式也會當成設定檔：一起擋掉
+/server*.json*
+/desk*.json*
+!/server.example.json
+!/desk.example.json
+# 測試用的固定資料（tests/data）要放進版本控制：上面的 data/ 會連它一起擋掉
+!tests/data/
+# uv.lock 故意不列在這裡：有這個檔的話要放進版本控制（鎖住安裝的版本）

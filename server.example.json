@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "port": 8765,
+  "tunnel_port": 8765,
+  "data_dir": "D:/meeting_data",
+  "asr": { "model_dir": "D:/models/breeze-asr-25-ct2", "device": "cuda", "device_index": 0, "compute_type": "int8_float16" },
+  "recorder": { "pump": true, "honor_visibility": false, "echo_cancellation": false, "noise_suppression": false,
+                "auto_gain": true, "silent_warn_sec": 3, "ws_ping_sec": 1, "ws_silent_sec": 15 },
+  "outbound_allow": [],
+  "llm": {}
+}

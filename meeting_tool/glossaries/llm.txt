@@ -1,0 +1,80 @@
+# 常用 LLM／agent 名詞表：逐字稿出現這些詞時，由程式直接顯示名詞小卡，不經過模型、不花錢。
+# 說明是簡短的白話解釋，發現寫錯或不好懂請直接改這個檔。
+#
+# 格式：名詞 | 其他寫法（逗號分隔，可留空） | 說明（25 字左右，最多 40 字）
+# - 英文不分大小寫，會自動比對複數（agent 也會比對 agents），有沒有空格或連字號也都算（non-deterministic、nondeterministic）。
+# - 長的詞優先：「prompt injection」不會再被當成「prompt」，「non-deterministic」不會再被當成「deterministic」。
+# - 中文寫法要夠明確，太普通的詞（例如「微調」「量化」）會在不相干的會議裡誤判，所以用「模型微調」這種寫法。
+# - 容易和一般用法撞在一起的詞不列，例如 context、model、inference、Cursor。
+
+# ---- 基本概念 ----
+LLM | large language model, 大型語言模型 | 用大量文字訓練、能讀寫自然語言的 AI 模型，例如 Claude、GPT
+agent | AI agent, AI 代理, 智慧代理 | 會自己決定下一步、呼叫工具完成任務的 AI 程式，不只一問一答
+agentic | | 讓模型自己規劃步驟、反覆呼叫工具，直到完成任務的做法
+coding agent | | 專門寫程式的 agent，會自己讀檔、改程式、跑測試
+multi-agent | 多代理 | 多個 agent 分工合作，一起完成同一件任務
+subagent | | 主 agent 派去處理一部分工作的另一個 agent
+token | | 模型計算文字的單位，計費和長度上限都用它算
+prompt | 提示詞 | 給模型的指令或問題，模型依照它產生回答
+system prompt | 系統提示詞 | 對話開始前先給模型的固定指令，設定角色和規則
+prompt engineering | 提示工程 | 調整提示詞的寫法，讓模型產生更好的結果
+context engineering | | 規劃要放進模型上下文的內容：指令、資料、工具結果
+context window | context length, 上下文視窗, 上下文長度 | 模型一次能讀進去的文字上限，用 token 計算
+hallucination | hallucinate, hallucinated, hallucinating, 幻覺 | 模型編出看起來合理、其實錯誤或不存在的內容
+non-deterministic | | 同樣的輸入每次可能得到不同結果，LLM 通常是這樣
+deterministic | | 同樣的輸入每次都得到同樣的結果，傳統程式就是這樣
+temperature | | 控制模型回答隨機程度的參數，越高越多變
+reasoning model | thinking model, 推理模型 | 回答前會先一步步推理的模型，比較慢，但複雜問題較準
+chain of thought | | 讓模型先寫出推理步驟、再給答案的做法
+multimodal | 多模態 | 能同時處理文字、圖片、聲音等不同輸入的模型
+knowledge cutoff | training cutoff | 模型訓練資料的截止時間，之後發生的事它不知道
+
+# ---- 工具與資料 ----
+tool calling | tool call, tool use, function calling, function call, 工具呼叫 | 模型說要用哪個工具和參數，程式執行後把結果交回給它
+MCP | Model Context Protocol, MCP server | 讓 AI 應用接上外部工具的共通規格，提供工具的一方叫 MCP server
+RAG | retrieval-augmented generation | 先搜尋相關資料放進提示，再讓模型根據資料回答
+embedding | 嵌入向量 | 把文字轉成一串數字，意思相近的文字數字也相近，用來做語意搜尋
+vector database | vector DB, vector store, 向量資料庫 | 存放 embedding、能找出意思相近內容的資料庫
+structured output | JSON mode | 要求模型照指定格式（例如 JSON）輸出，方便程式讀取
+prompt caching | prompt cache, 提示快取 | 重複送出的提示前段由服務端暫存，再用時更便宜也更快
+
+# ---- 做法與評估 ----
+few-shot | | 在提示裡放幾個範例，讓模型照樣做
+zero-shot | | 不給範例，直接請模型完成任務
+eval | evaluation set | 衡量模型或 AI 應用表現的一組測試題和評分方式
+benchmark | | 用同一組題目或任務比較表現的標準測驗
+LLM-as-a-judge | LLM as judge | 用另一個模型替模型的輸出評分
+guardrail | | 限制 AI 輸入輸出或行為的檢查，擋掉不該做的事
+prompt injection | | 把惡意指令藏在資料裡，騙模型照著做的攻擊
+jailbreak | jailbreaking | 用特殊問法讓模型繞過安全限制
+orchestration | orchestrator | 協調多個元件或 agent 分工、依序執行的控制邏輯
+human-in-the-loop | | 關鍵步驟由人確認後，才讓 AI 繼續做
+vibe coding | | 主要用口語描述需求讓 AI 寫程式，自己很少細看程式碼
+
+# ---- 模型怎麼做出來 ----
+generative AI | GenAI, 生成式 AI | 能產生文字、圖片、程式等新內容的 AI
+foundation model | 基礎模型 | 先用大量資料訓練、能再延伸到各種用途的大型模型
+transformer | | 現在大型語言模型普遍使用的神經網路架構
+pre-training | pre-trained, 預訓練 | 用海量文字先訓練出通用能力的階段
+fine-tuning | fine-tune, fine-tuned, 模型微調 | 用自己的資料再訓練模型，讓它更擅長特定工作
+RLHF | | 用人對回答的偏好回饋，調整模型行為的訓練方法
+LoRA | | 只訓練少量額外參數、省資源的微調方法
+distillation | 模型蒸餾 | 用大模型的輸出訓練小模型，讓小模型學到相近能力
+quantization | quantized, 模型量化 | 降低模型數字的精度，讓它變小變快，品質略降
+open-weight | open weights, 開放權重 | 公開模型權重，可以下載到自己電腦執行的模型
+AGI | artificial general intelligence, 通用人工智慧 | 能在大多數工作上和人一樣好的 AI，目前仍是目標
+
+# ---- 產品與公司 ----
+Claude | | Anthropic 公司開發的大型語言模型
+Claude Code | | Anthropic 的寫程式 agent，能讀寫檔案、執行指令
+Anthropic | | 開發 Claude 的 AI 公司
+OpenAI | | 開發 ChatGPT 和 GPT 系列模型的 AI 公司
+ChatGPT | | OpenAI 的聊天機器人產品
+GPT | | OpenAI 的大型語言模型系列，ChatGPT 背後就是它
+Gemini | | Google 的大型語言模型系列
+Gemini CLI | | Google 的開源命令列 agent，在終端機和 Gemini 對話、執行指令
+GitHub Copilot | Copilot | GitHub 的 AI 寫程式助手，在編輯器裡補程式碼、回答問題
+Llama | | Meta 的開放權重模型系列
+Hugging Face | | 分享和下載 AI 模型、資料集的平台
+Ollama | | 在自己電腦上下載和執行開放權重模型的工具
+LangChain | | 串接模型、工具和資料來源的開發框架

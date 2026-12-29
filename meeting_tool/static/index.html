@@ -1,0 +1,2385 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>會議助手</title>
+<style>
+:root {
+  --bg: #f5f4f0; --panel: #ffffff; --ink: #1f1f1d; --muted: #6b6a66; --line: #dcdad3;
+  --accent: #2f5d8a; --ok: #2a7a4b; --warn: #a86a00; --bad: #b3372b; --chip: #ecebe5; --new: #fff6d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1b1a; --panel: #262624; --ink: #ecebe6; --muted: #a3a29b; --line: #3a3a37;
+    --accent: #8fb8e0; --ok: #6cc391; --warn: #e0b060; --bad: #f08a7d; --chip: #33332f; --new: #3d3620; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Microsoft JhengHei", "Segoe UI", sans-serif;
+  display: flex; flex-direction: column; }
+button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 10px; }
+select { max-width: 100%; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+header { padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+body.running #dialogs { max-height: 34vh; overflow-y: auto; }   /* 會議中：對話框再長也要留位置給逐字稿和提示；上面的按鈕、狀態、警告不跟著捲 */
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+h1 { font-size: 16px; margin: 0 8px 0 0; }
+#status { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.chip { background: var(--chip); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
+.srcnote { color: var(--muted); font-size: 0.9em; }
+.chip b { color: var(--ink); font-weight: 600; }
+.chip.ok b { color: var(--ok); } .chip.warn b { color: var(--warn); } .chip.bad b { color: var(--bad); }
+#error { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--bad); border-radius: 6px; color: var(--bad); }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.3fr); gap: 12px; padding: 12px 16px; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; grid-template-rows: minmax(460px, 3fr) minmax(320px, 2fr); overflow: auto; } }   /* 窄的時候上下排：逐字稿那一欄在上面、多分一些 */
+/* 會議進行中（含重播）：開會前的設定、開始會議、過去的會議都收起來，只留會議中用得到的按鈕，把高度讓給逐字稿和提示 */
+#bar { row-gap: 6px; }
+#bar .br { flex-basis: 100%; height: 0; }
+#source { max-width: 24em; }   /* 會議名稱很長時不要把「顯示已隱藏」擠到下一行 */
+body.running #bar .pre { display: none; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+section > h2 { font-size: 14px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+section > h2 small { color: var(--muted); font-weight: 400; }
+.scroll { overflow-y: auto; padding: 8px 12px; flex: 1; }
+.seg { display: grid; grid-template-columns: 3.2em 1fr; gap: 8px; padding: 1px 0; }
+.seg .t { color: var(--muted); font-size: 12px; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.seg.mic .x { color: var(--accent); }
+.seg.room .t { color: var(--ok); }   /* 手機在現場收音的句子：時間換個顏色，和「我」「對方」分得出來又不搶眼 */
+.seg.flash, .item.flash { background: var(--new); }
+/* 右欄：各區平分；還沒有條目的區只留標題和一行，位置讓給有條目的區 */
+#blocks { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+#blocks > section { flex: 1 1 0; min-height: 2.8em; }
+#blocks > section.none { flex: 0 0 auto; }
+#blocks.notech #b-tech { display: none; }
+#b-tech .item { padding: 2px 8px; margin-bottom: 4px; }
+#b-tech .item .x b { font-weight: 600; }
+.item { border-left: 3px solid var(--accent); padding: 4px 8px; margin: 0 0 8px; border-radius: 0 6px 6px 0; transition: background 1.5s; }
+.item .m { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.item .m code { font-family: Consolas, monospace; font-size: 12px; }
+.item .m .tag { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+.item .m button { font-size: 12px; padding: 0 6px; border: none; background: none; color: var(--muted); text-decoration: underline; }
+.item.hidden { display: none; }
+.showhidden .item.hidden { display: block; opacity: .45; }
+.empty { color: var(--muted); font-size: 13px; }
+label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
+input[type=text] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; width: 14em; }
+header .row + .row { margin-top: 6px; }
+.sep { width: 1px; height: 20px; background: var(--line); }
+.seg.skip .x { color: var(--muted); font-style: italic; }
+.seg.pause { margin: 6px 0; padding: 3px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+.seg.pause .x { color: var(--muted); font-style: italic; }
+#paused { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-weight: 600; }
+.seg.dup { opacity: .45; }
+.seg .tag { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-size: 11px; color: var(--muted); margin-left: 6px; }
+#notice { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#unfinished { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--warn); border-radius: 6px; font-size: 13px; }
+#unfinished.on { display: block; }
+body.running #unfinished { display: none; }   /* 會議中不能補做辨識，也不用一直看到 */
+#unfinished summary { cursor: pointer; }
+#unfinished .rows { margin-top: 2px; }
+#unfinished .rows div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 2px 0; }
+#unfinished .n { color: var(--muted); }
+#unfinished .why { color: var(--warn); }
+#link-err { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--bad); border-radius: 6px; color: var(--bad); }   /* 只有手機、平板的頁面有 */
+.seg .zh { grid-column: 2; color: var(--muted); font-size: 13px; margin-top: -1px; }
+.seg .zh:empty { display: none; }
+.nozh .seg .zh { display: none; }
+/* 左欄：逐字稿一定留位置（至少四成左右）。重點彙整最多佔 26%、提問最多佔 32%，再長就在自己的框裡捲動 */
+#left { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }   /* 視窗很矮時整欄捲動，框不會疊在一起 */
+#tr-sec { flex: 1 1 0; min-height: 8em; }
+#recap { display: none; }
+#recap.on { display: flex; flex: 0 1 auto; max-height: 26%; min-height: 2.8em; }   /* 最少留標題 */
+#recap.on:not(.closed) { min-height: 4em; }
+#recap h2 { cursor: pointer; user-select: none; }
+#recap .scroll { flex: 1 1 auto; min-height: 0; }
+#recap.closed .scroll { display: none; }
+#recap.closed h2 { border-bottom: none; }
+#recap-note { color: var(--warn); }
+.recap { display: grid; grid-template-columns: 6.4em 1fr; gap: 8px; padding: 2px 0; transition: background 1.5s; }
+.recap button { font-size: 12px; padding: 3px 0 0; border: none; background: none; color: var(--muted); text-align: left;
+  font-variant-numeric: tabular-nums; align-self: start; }
+.recap button:hover { color: var(--accent); text-decoration: underline; }
+.recap.flash { background: var(--new); }
+#qa { flex: 0 1 auto; max-height: 32%; min-height: 6.2em; }   /* 最少留標題和提問框，提問框不會被擠出框外 */
+#qa:has(.qa) { min-height: 7.4em; }
+#qa .scroll { flex: 1 1 auto; min-height: 0; }
+#qa .scroll:empty { display: none; }
+#askrow { display: flex; flex: none; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+#qa-list:empty + #askrow { border-top: none; }   /* 還沒有提問：標題下面只要一條線 */
+#ask { flex: 1; width: auto; }
+.qa { border-left: 3px solid var(--ok); padding: 4px 8px; margin: 0 0 10px; border-radius: 0 6px 6px 0; transition: background 1.5s; }
+.qa .q { font-weight: 600; }
+.qa .a { white-space: pre-wrap; }
+.qa .a.wait { color: var(--muted); font-style: italic; }
+.qa .a.bad { color: var(--bad); }
+.qa .m { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.qa .m button { font-size: 12px; padding: 0 6px; border: none; background: none; color: var(--accent); text-decoration: underline; }
+.qa.flash { background: var(--new); }
+#pins { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#pins .pin { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 2px 0; }
+#pins .pin .n { color: var(--muted); }
+#pins .pin .bad, #pins .over { color: var(--bad); }
+#pins .pin .redacted { color: var(--warn); }
+#pins details { flex-basis: 100%; margin-left: 22px; }
+#pins pre { max-height: 30vh; overflow: auto; margin: 4px 0; padding: 6px 8px; background: var(--bg); border-radius: 6px;
+  font: 12px/1.5 Consolas, "Microsoft JhengHei", monospace; white-space: pre-wrap; }
+#pins .consent { margin-top: 4px; font-weight: 600; }
+#proj, #searches { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#proj .line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 2px 0; }
+#proj .n, #searches .n { color: var(--muted); }
+#proj .bad { color: var(--bad); }
+#proj .redacted { color: var(--warn); }
+#proj input[type=text] { flex: 1; min-width: 18em; width: auto; }
+#proj pre, #searches .list { max-height: 30vh; overflow: auto; margin: 4px 0; padding: 6px 8px; background: var(--bg); border-radius: 6px; }
+#proj pre { font: 12px/1.5 Consolas, "Microsoft JhengHei", monospace; white-space: pre-wrap; }
+#proj .consent { margin-top: 4px; font-weight: 600; }
+#proj summary, #searches summary { cursor: pointer; }
+#searches .s { display: grid; grid-template-columns: 3.2em 1fr; gap: 8px; padding: 1px 0; }
+#searches code { font-family: Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+#warning { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); }
+#screen, #screens { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#screen .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 2px 0; }
+#screen .n, #screens .n { color: var(--muted); }
+#screen .bad, #screens .bad { color: var(--bad); }
+#screen select { max-width: 40em; }
+#screen input[type=number] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 1px 4px; width: 4.2em; }
+#screen img, #screens img { display: block; max-width: 100%; max-height: 28vh; margin: 4px 0; border: 1px solid var(--line); border-radius: 4px; }
+#screens img { max-height: 18vh; cursor: zoom-in; }
+#shot-big { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .78); cursor: zoom-out;
+  align-items: center; justify-content: center; }
+#shot-big.on { display: flex; }
+#shot-big img { max-width: 96vw; max-height: 94vh; border-radius: 4px; }
+#screen .consent { margin-top: 4px; font-weight: 600; }
+#screen #scr-pv:empty, #scr-err:empty { display: none; }
+#screens summary { cursor: pointer; }
+#screens .list { max-height: 12vh; overflow: auto; margin: 4px 0; padding: 4px 8px; background: var(--bg); border-radius: 6px; }
+#screens .s { display: grid; grid-template-columns: 3.2em 3.6em 6.5em 4.5em 1fr; gap: 8px; padding: 1px 0; cursor: pointer; }
+#screens .s:hover { color: var(--accent); }
+#screens .s.cur { font-weight: 600; }
+#screens .off { color: var(--muted); font-style: italic; padding: 1px 0 1px 4em; }
+.item .m button.shot { color: var(--accent); }
+/* 會後列、專有名詞、會後摘要、★ 標記 */
+#after { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
+#after.on { display: block; }
+#after .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 2px 0; }
+#after-info { font-weight: 600; }
+#after-note:empty, #sum-prog:empty { display: none; }
+#after-note.bad { color: var(--bad); }
+#sum-prog { color: var(--warn); }
+#copy-box { display: none; width: 100%; height: 8em; margin-top: 4px; font: 12px/1.5 Consolas, "Microsoft JhengHei", monospace; }
+#terms-box, #sum-dlg { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#terms-box .line, #sum-dlg .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 2px 0; }
+#terms-box .n, #sum-dlg .n { color: var(--muted); }
+#terms-box .bad, #sum-dlg .bad { color: var(--bad); }
+#sum-dlg .warn { color: var(--warn); }
+#sum-dlg .consent { margin-top: 4px; font-weight: 600; }
+#sum-dlg code { font-family: Consolas, monospace; font-size: 12px; user-select: all; }
+textarea { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
+  width: 100%; max-width: 46em; resize: vertical; }
+#mark-note { width: 16em; }
+.seg.markrow { margin: 4px 0; }
+.seg.markrow .x { color: var(--warn); font-weight: 600; }
+#summary { display: none; }
+#summary.on { display: flex; flex: 3 1 0; }
+#summary.closed { flex: 0 0 auto; }
+#summary-head { cursor: pointer; user-select: none; }
+#summary.closed .scroll, #summary.closed .foot { display: none; }
+#summary.closed h2 { border-bottom: none; }
+#summary .foot { padding: 4px 12px 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+#summary .foot .warn { color: var(--warn); }
+.sm h3 { font-size: 13px; margin: 10px 0 2px; }
+.sm h3:first-child { margin-top: 0; }
+.sm h4 { font-size: 13px; margin: 6px 0 0; font-weight: 600; }
+.sm .it { padding: 1px 0 1px 1em; text-indent: -1em; }
+.sm .it::before { content: "・"; }
+.sm .tg { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-size: 11px; color: var(--muted); margin-right: 4px; text-indent: 0; }
+.sm .tg.firm { border-color: var(--ok); color: var(--ok); }
+.sm button { font-size: 12px; padding: 0 4px; border: none; background: none; color: var(--muted); text-decoration: underline;
+  font-variant-numeric: tabular-nums; text-indent: 0; }
+.sm button:hover { color: var(--accent); }
+#blocks.sum.noitems:not(.sumclosed) > section:not(#summary) { display: none; }   /* 沒有即時提示的會議：摘要用整欄 */
+body.view .item .m button.hide { display: none; }
+/* 公司網頁版：只做逐字稿。元素都是程式建立的（companyForm），這裡只有 .co-hide 和 body.company 底下的樣式 */
+.co-hide { display: none !important; }
+body.company main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
+body.company #bar .sep { display: none; }
+body.company #mic { max-width: 24em; }
+body.company #mic-meter { display: inline-block; width: 7em; height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+body.company #mic-meter i { display: block; width: 0; height: 100%; background: var(--ok); }
+body.company #mic-state.warn { color: var(--warn); }
+body.company #mic-state.bad { color: var(--bad); }
+body.company #co-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+body.company #co-note button { margin-left: 8px; font-size: 12px; }
+body.company #rec-line, body.company #rec-refused { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+body.company #rec-line.ok { border-color: var(--ok); color: var(--ok); }
+body.company #rec-line.warn, body.company #rec-refused { border-color: var(--warn); color: var(--warn); }
+body.company #rec-line.bad { border-color: var(--bad); color: var(--bad); }
+body.company #rec-line button, body.company #rec-refused button { margin-left: 8px; }
+body.company #rec-line div { margin-top: 4px; }
+body.company #rec-line div.warn { color: var(--warn); }
+body.company #rec-line div.bad { color: var(--bad); }
+body.company #token-box { display: none; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
+body.company #token-box .row { margin-top: 4px; }
+body.company #token-in { width: 26em; max-width: 100%; }
+body.company .secret { -webkit-text-security: disc; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row" id="bar">
+    <h1>會議助手</h1>
+    <label class="pre">主題 <input type="text" id="title" placeholder="例如：週會"></label>
+    <label class="pre">語言 <select id="language"><option value="zh">中文（含夾雜英文）</option><option value="en">英文</option></select></label>
+    <label class="pre">名詞表 <select id="glossary"><option value="">（不用）</option></select></label>
+    <button id="terms-btn" class="pre" title="會前列出人名、產品名、專案代號：辨識時會優先寫成這些寫法，會後摘要也照這些寫法">專有名詞…</button>
+    <label class="pre" title="選 Claude 時，逐字稿會送到 Anthropic 做分析和翻譯；不連網時只在本機辨識">分析 <select id="analysis">
+      <option value="claude">Claude 分析＋翻譯</option><option value="none">不連網（只辨識）</option></select></label>
+    <button id="pin-btn" class="pre" title="開會前選幾份文件（例如自己專案的說明、規格），每一輪分析和每次提問都會整份帶著">釘選檔案…</button>
+    <input type="file" id="pin-file" multiple hidden>
+    <button id="proj-btn" class="pre">專案資料夾…</button>
+    <label id="screen-send-l" class="pre"><input type="checkbox" id="screen-send"> 截圖可以送給 Claude</label>
+    <button id="screen-btn" title="擷取一個視窗的畫面（例如會議軟體裡別人分享的投影片），換頁時存一張">畫面…</button>
+    <label class="pre"><input type="checkbox" id="src-sys" checked> 對方（系統音訊）<span id="src-sys-note" class="srcnote"></span></label>
+    <label class="pre"><input type="checkbox" id="src-mic" checked> 我（麥克風）<span id="src-mic-note" class="srcnote"></span></label>
+    <button id="live" class="primary pre">開始會議</button>
+    <button id="pause" style="display:none" title="暫停時麥克風和系統音訊都不收、不錄、不辨識；會議時間照走。按「繼續」接著同一場會議">暫停</button>
+    <button id="mark-btn" style="display:none" title="記下現在這個時間點（例如「這段要回去再查一次」），會後摘要和匯出的紀錄會特別整理">★ 標記</button>
+    <input type="text" id="mark-note" style="display:none" maxlength="200" placeholder="★ 的備註（可不填）" title="打完按 Enter 就會標記；不打字直接按「★ 標記」也可以">
+    <button id="stop" disabled>停止</button>
+    <button id="skip" style="display:none">跳到現在</button>
+    <span class="br pre"></span>
+    <label class="pre">過去的會議 <select id="source"></select></label>
+    <button id="open" class="pre" title="開啟這場會議來看（不會改動、不連網），可以產生會後摘要、下載紀錄">開啟</button>
+    <label class="pre">速度 <select id="speed">
+      <option value="1">1 倍（實際速度）</option><option value="5">5 倍</option>
+      <option value="20" selected>20 倍</option><option value="60">60 倍</option><option value="0">不等待</option>
+    </select></label>
+    <button id="start" class="pre">開始重播</button>
+    <span class="sep"></span>
+    <label><input type="checkbox" id="tech" checked> 顯示名詞小卡</label>
+    <label><input type="checkbox" id="zh" checked> 顯示中文翻譯</label>
+    <label><input type="checkbox" id="showhidden"> 顯示已隱藏</label>
+  </div>
+  <div id="status" class="row"></div>
+  <div id="after">
+    <div class="line"><span id="after-info"></span>
+      <button id="sum-btn" class="primary">產生會後摘要…</button>
+      <button id="exp-btn">下載紀錄（.md）</button>
+      <label><input type="checkbox" id="exp-tr" checked> 附上逐字稿</label>
+      <label><input type="checkbox" id="exp-items"> 附上會議中的提示</label>
+      <button id="copy-btn">複製摘要</button>
+      <span id="sum-prog"></span></div>
+    <div id="after-note"></div>
+    <textarea id="copy-box" readonly></textarea>
+  </div>
+  <div id="unfinished"></div>
+  <div id="paused"></div>
+  <div id="warning"></div>
+  <div id="notice"></div>
+  <div id="error"></div>
+  <div id="dialogs">
+  <div id="terms-box">
+    <div class="line"><b>專有名詞</b><button id="terms-close">收起</button></div>
+    <div class="n">一行一個：人名、產品名、專案代號、縮寫（例如 DemoTool、範例平台）。辨識時會優先寫成這些寫法，會後摘要也照這些寫法；
+      只在這台電腦辨識時使用，不會送進會議中的即時分析。英文會議建議只放英文詞。和「名詞表」不同：名詞表是名詞小卡的說明。</div>
+    <textarea id="terms" rows="6" spellcheck="false"></textarea>
+    <div class="line"><span id="terms-count" class="n"></span><span id="terms-title-add"></span></div>
+  </div>
+  <div id="sum-dlg">
+    <div class="line"><b>產生會後摘要</b><span class="n" id="sum-where"></span></div>
+    <div id="sum-what"></div>
+    <div id="sum-warn" class="warn"></div>
+    <textarea id="sum-note" rows="2" maxlength="500" placeholder="可不填。例如：重點放在部署時程和誰負責"></textarea>
+    <div id="sum-cost" class="n"></div>
+    <div id="sum-key"></div>
+    <label class="consent" id="sum-ok-l"><input type="checkbox" id="sum-ok"> 這場開會時沒有把逐字稿送到 Anthropic（或連到的不是 Anthropic 的主機）。我確定要送出逐字稿產生摘要。</label>
+    <div id="sum-err" class="bad"></div>
+    <div class="line"><button id="sum-go" class="primary">開始產生</button><button id="sum-cancel">取消</button></div>
+  </div>
+  <div id="searches"></div>
+  <div id="pins"></div>
+  <div id="proj"></div>
+  <div id="screen">
+    <div class="line"><b>畫面擷取</b><span class="n" id="scr-where"></span><button id="scr-close">收起</button></div>
+    <div class="line"><label>視窗 <select id="scr-win"></select></label><button id="scr-reload">重新整理清單</button></div>
+    <div class="line"><span>每一邊裁掉</span>
+      <label>上 <input type="number" id="scr-c0" min="0" max="45" step="1" value="0">%</label>
+      <label>下 <input type="number" id="scr-c1" min="0" max="45" step="1" value="0">%</label>
+      <label>左 <input type="number" id="scr-c2" min="0" max="45" step="1" value="0">%</label>
+      <label>右 <input type="number" id="scr-c3" min="0" max="45" step="1" value="0">%</label>
+      <button id="scr-preview">預覽</button></div>
+    <div class="n">用裁切拿掉與會者的視訊縮圖、聊天室這些不需要的部分，例如視訊列在右邊就把「右」調到 20%。
+      只會抓選的這一個視窗，不會抓到蓋在上面的其他視窗；視窗標題變了（例如瀏覽器切到別的分頁）會先停下來，切回來才繼續。
+      預覽只放在記憶體裡，沒有存檔、沒有送出。</div>
+    <div id="scr-err" class="bad"></div>
+    <div id="scr-pv"></div>
+    <label class="consent" id="scr-ok-l"><input type="checkbox" id="scr-ok"> <span id="scr-ok-text"></span></label>
+    <div class="line"><button id="scr-start" class="primary">開始擷取</button><button id="scr-stop">停止擷取</button>
+      <span class="n" id="scr-start-note"></span></div>
+  </div>
+  <div id="screens"></div>
+  </div>
+</header>
+<div id="shot-big" title="點一下關掉"></div>
+<main>
+  <div id="left">
+    <section id="tr-sec">
+      <h2><span>逐字稿</span><small id="seg-count"></small></h2>
+      <div class="scroll" id="transcript"></div>
+    </section>
+    <section id="recap">
+      <h2 id="recap-head" title="每三分鐘把剛剛講的整理成一兩句，分心或晚進來時看這裡。點一下標題收合或展開"><span>重點彙整 <small id="recap-note"></small></span><small id="recap-count"></small></h2>
+      <div class="scroll" id="recap-list"></div>
+    </section>
+    <section id="qa">
+      <h2><span>提問</span><small id="qa-count"></small></h2>
+      <div class="scroll" id="qa-list"></div>
+      <form id="askrow" autocomplete="off">
+        <input type="text" id="ask" maxlength="500" disabled>
+        <button id="ask-btn" disabled>問</button>
+      </form>
+    </section>
+  </div>
+  <div id="blocks">
+    <section id="summary">
+      <h2 id="summary-head" title="會議結束後由 Claude Opus 整理整場逐字稿。點一下標題收合或展開"><span>會後摘要</span><small id="summary-count"></small></h2>
+      <div class="scroll sm" id="summary-body"></div>
+      <div class="foot"><div id="sum-meta"></div><div id="sum-stale" class="warn"></div></div>
+    </section>
+    <section id="b-discussion"><h2><span>可討論的點</span><small></small></h2><div class="scroll"></div></section>
+    <section id="b-knowledge"><h2><span>相關知識</span><small></small></h2><div class="scroll"></div></section>
+    <section id="b-tech"><h2><span>名詞小卡</span><small></small></h2><div class="scroll"></div></section>
+  </div>
+</main>
+<script>
+"use strict";
+// 手機、平板經過 Tailscale 連進來的頁面：伺服器送出時在 <html> 標上 remote。電腦面板沒有，遠端的部分都不會跑。
+const REMOTE = document.documentElement.dataset.remote === "1";
+// 公司版：伺服器送出時在 <html> 另外標上 company（只做逐字稿，其他功能收起來）和 record（這一頁可以用瀏覽器的
+// 麥克風收音、上傳）。「是不是公司版」「這一頁能不能收音」「是不是手機」是三件事。家用的面板兩個都沒有，公司的部分都不會跑。
+const COMPANY = document.documentElement.dataset.company === "1";
+const PC_REC = !REMOTE && document.documentElement.dataset.record === "1";
+// 公司小程式版（python -m meeting_tool.desk）：伺服器送出時在 <html> 標上 desk，另外帶著要顯示的幾個名字
+// （模型服務的主機、是不是沒有加密的 http、辨識／分析／摘要用的模型）。收音在這台電腦，辨識、分析、摘要都送到公司的模型服務。
+// 家用的面板沒有這個標記：下面每一處 DESK 的分支都不會跑，畫面和以前一模一樣。
+const DESK = document.documentElement.dataset.desk === "1";
+const DESK_INFO = ((d) => ({ host: d.deskHost || "", http: d.deskHttp === "1", stt: d.deskStt || "", chat: d.deskChat || "",
+  sum: d.deskSum || "" }))(document.documentElement.dataset);
+const DESK_SETUP_TIP = "還沒有設定公司的模型服務，或金鑰不見了。請關掉程式，在會議助手的資料夾開終端機，執行 .\\desk-start.cmd --setup";
+const DESK_SUM_TIME = "約需 1 到 5 分鐘（用的是公司的模型，這裡不算錢）。";
+const DESK_SUM_INTERRUPTED = "上一次產生沒有留下結果（程式中途被關掉）；可以再按一次。";
+// 狀態裡的錯誤是「種類: 句子」（offline: …、bad_output: …、error: 類別: …）：給人看的是第一個冒號後面那一句
+function deskReason(st) { st = String(st || ""); const i = st.indexOf(": "); return (i < 0 ? st : st.slice(i + 2)).slice(0, 80); }
+function deskHasTerms() {                               // 這場會議有沒有列專有名詞
+  try { const t = meetMeta.terms, l = Array.isArray(t) ? t : JSON.parse(t || "[]"); return Array.isArray(l) && l.length > 0; } catch (e) { return false; }
+}
+// 專有名詞那一格的說明：公司的語音辨識不收專有名詞（伺服器的 stt_terms 是 false）時照實寫，不說成會跟著語音送出去
+function deskTermsNote() {
+  const sent = !(keyInfo && keyInfo.stt_terms === false);
+  $("terms-box").querySelector(".n").textContent = "一行一個：人名、產品名、專案代號、縮寫（例如 DemoTool、範例平台）。"
+    + (sent ? `辨識時會連同語音一起送到公司的模型服務（${DESK_INFO.host}），幫它寫對這些詞；會後摘要也照這些寫法。不會送進會議中的即時分析。`
+      : "公司的語音辨識不接受專有名詞，所以辨識時不會送出去、也幫不上辨識；只有會後摘要照這些寫法。不會送進會議中的即時分析。")
+    + "英文會議建議只放英文詞。和「名詞表」不同：名詞表是名詞小卡的說明。";
+}
+function deskChip(box) {                                // 狀態列：取代家用的金鑰那一格
+  const k = keyInfo;
+  deskTermsNote();                                      // 金鑰狀態每次更新都會畫到這裡：說明跟著更新
+  if (k && !k.configured) { const c = chip("公司模型", "還沒設定", "bad"); c.title = DESK_SETUP_TIP; box.append(c); }
+  else if (k) box.append(chip("公司模型", "已設定（" + (k.host || DESK_INFO.host) + "）", "ok"));
+  if (DESK_INFO.http) box.append(chip("連線", "沒有加密（http）", "warn"));
+}
+function deskWhere(s) {                                 // 「資料去向」：照這場會議記下的主機和模型寫，還沒有紀錄時用設定的
+  // 專有名詞有沒有跟著語音送出去看伺服器記下的（terms_sent）；沒有這一欄的舊紀錄才看有沒有列
+  const a = s.asr_dest || {}, d = s.dest || {}, terms = s.terms_sent === undefined ? deskHasTerms() : !!s.terms_sent;
+  const host = a.host || d.host || DESK_INFO.host, stt = a.model || DESK_INFO.stt;
+  if (s.sends_data) return `${terms ? "語音、專有名詞和逐字稿" : "語音和逐字稿"}送到公司的模型服務（${host}）：${stt} 辨識、${d.model || DESK_INFO.chat} 分析與翻譯`;
+  return `${terms ? "語音和專有名詞" : "語音"}送到公司的模型服務（${host}）辨識（${stt}）；不分析`;
+}
+function deskTrChip(box, s) {                           // 翻譯出錯：連不上的是公司的模型服務，原因是固定的句子
+  if (s.tr_error.startsWith("offline:")) {
+    const c = chip("翻譯", `連不上公司的模型服務，恢復後補翻（${s.tr_pending || 0} 句）`, "bad"); c.title = deskReason(s.tr_error); box.append(c);
+  } else box.append(chip("翻譯", "失敗，稍後重試：" + deskReason(s.tr_error).slice(0, 60), "bad"));
+}
+function deskAnalysisChip(box, s) {                     // 分析出錯：第一次失敗就寫出原因（不等連續三次）
+  if (s.catching_up) box.append(chip("分析", "斷網後補分析中", "warn"));
+  else if (s.offline) {
+    const c = chip("分析", `連不上公司的模型服務，逐字稿照常；${s.unanalyzed || 0} 句等恢復後補分析`, "bad"); c.title = deskReason(s.last_error); box.append(c);
+  } else if (s.last_round_t != null && !s.last_round_ok && s.last_error) box.append(chip("分析", "這一輪沒有成功：" + deskReason(s.last_error), "bad"));
+}
+// 開會前的設定：小程式版沒有的（釘選檔案、專案資料夾、畫面、重播）收起來；提到 Claude、費用、「只在這台電腦」的說明換成小程式版的
+function deskForm() {
+  for (const id of ["pin-btn", "proj-btn", "screen-send-l", "screen-btn", "speed", "start"]) {
+    const e = $(id), box = e.parentElement && e.parentElement.localName === "label" ? e.parentElement : e;
+    box.hidden = true; box.classList.add("co-hide");
+  }
+  $("screen-send").checked = false;
+  const sel = $("analysis"), opts = [];
+  if (DESK_INFO.chat) { const o = el("option", null, "公司的模型：分析＋翻譯"); o.value = "company"; opts.push(o); }
+  const off = el("option", null, "只辨識（不分析）"); off.value = "none"; opts.push(off);
+  sel.replaceChildren(...opts);
+  let keep = ""; try { keep = localStorage.getItem("desk-analysis") || ""; } catch (e) { /* 用預設 */ }
+  sel.value = keep === "none" || !DESK_INFO.chat ? "none" : "company";   // 記著的是「只辨識」才留著，其他一律是公司的模型
+  if (sel.parentElement) sel.parentElement.title = "選「公司的模型」時，逐字稿會送到公司的模型服務做分析和翻譯；選「只辨識」時只有語音會送去辨識";
+  $("open").title = "開啟這場會議來看（不會改動、不會送出），可以產生會後摘要、下載紀錄";
+  deskTermsNote();
+  $("summary-head").title = `會議結束後由公司的模型${DESK_INFO.sum ? `（${DESK_INFO.sum}）` : ""}整理整場逐字稿。點一下標題收合或展開`;
+  $("sum-ok-l").replaceChildren($("sum-ok"), ` 我確定要把這場的逐字稿送到公司的模型服務（${DESK_INFO.host}）產生摘要。`);
+}
+// 通行碼放在網址的 # 後面，不會送到伺服器；讀到之後就從網址列拿掉。
+// 另外存一份在這個分頁的 sessionStorage，重新整理時才不必再貼一次；關掉分頁就消失。
+// 遠端的通行碼向伺服器拿（remoteToken），只放在記憶體，不放網址、不存起來。
+let TOKEN = (REMOTE || COMPANY) ? "" : (location.hash.match(/token=([\w-]+)/) || [])[1] || "";
+if (!REMOTE && !COMPANY) try {
+  if (TOKEN) sessionStorage.setItem("token", TOKEN); else TOKEN = sessionStorage.getItem("token") || "";
+} catch (e) { /* 存不了就只用網址上的 */ }
+// 公司版的通行碼是固定的一組：不放網址（網址上有也不理會），貼在頁面的框裡。預設只放在這個分頁的 sessionStorage；
+// 勾了「記住」才另外放 localStorage（keepToken），「忘記通行碼」兩邊都清掉（forgetToken）。
+if (COMPANY) {
+  try { TOKEN = sessionStorage.getItem("mt-token") || ""; } catch (e) { /* 讀不到 */ }
+  if (!TOKEN) try { TOKEN = localStorage.getItem("mt-token") || ""; } catch (e) { /* 讀不到就請使用者再貼一次 */ }
+}
+function keepToken(t, remember) {
+  try { sessionStorage.setItem("mt-token", t); } catch (e) { /* 存不了：重新整理要再貼一次 */ }
+  try { if (remember) localStorage.setItem("mt-token", t); else localStorage.removeItem("mt-token"); } catch (e) { /* 存不了就算了 */ }
+}
+function forgetToken() {
+  TOKEN = "";
+  try { sessionStorage.removeItem("mt-token"); } catch (e) { /* 本來就沒有 */ }
+  try { localStorage.removeItem("mt-token"); } catch (e) { /* 本來就沒有 */ }
+}
+if (location.hash) history.replaceState(null, "", location.pathname);
+// 在已經開著的分頁貼上新的網址時，瀏覽器不會重新載入，所以自己重新載入一次。
+// 公司版不用網址上的通行碼：只把它從網址列拿掉，不重新載入（重新載入會停掉正在錄的收音）。
+addEventListener("hashchange", () => {
+  if (!/token=/.test(location.hash)) return;
+  if (COMPANY) history.replaceState(null, "", location.pathname); else location.reload();
+});
+const $ = (id) => document.getElementById(id);
+const BLOCKS = ["discussion", "knowledge", "tech"];
+const segs = new Map(), items = new Map();
+let hidden = new Set(), status = null, connected = false, meetingId = null, ws = null, meetingPins = [];
+let meetingProject = null, searches = [];               // 這場會議的專案資料夾、每一次送出的片段
+
+const mmss = (t) => t == null ? "--:--" : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function pref(key, def) { try { const v = localStorage.getItem(key); return v == null ? def : v === "1"; } catch (e) { return def; } }
+function savePref(key, on) { try { localStorage.setItem(key, on ? "1" : "0"); } catch (e) { /* 存不了就算了 */ } }
+async function api(path, body, again) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Token": TOKEN, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) {
+    // 遠端：電腦重新啟動過、通行碼換了，重拿一次再送（電腦面板的 refreshToken 一律回 false）
+    if (r.status === 401 && !again && typeof refreshToken === "function" && await refreshToken()) return api(path, body, true);
+    let j = null; try { j = await r.json(); } catch (e) { /* 沒有說明 */ }
+    const err = new Error((j && j.detail) || `HTTP ${r.status}`);
+    err.body = j;   // 給要看其他欄位的人（例如停止的 need_force）
+    throw err;
+  }
+  return r.json();
+}
+// 停止會議。手機收音的會議、手機沒有連線（或一直沒送完）時伺服器回 need_force：問「仍要結束嗎」，確認了才帶 force 再送。
+// 回傳有沒有送出停止（使用者按了取消就是 false）；舊的伺服器不會回 need_force，和以前一樣。
+async function stopMeeting(meetingId) {   // 按下時畫面上那一場（問的時候換了場也不會停到別場）
+  try { await api("/api/stop", { meeting_id: meetingId }); }
+  catch (e) {
+    if (!(e.body && e.body.need_force)) throw e;
+    if (!confirm(e.message)) return false;
+    await api("/api/stop", { meeting_id: meetingId, force: true });
+  }
+  return true;
+}
+// ---- 手機、平板。電腦面板只會用到 roomChips、remoteHealthChip（狀態列），其他只在 REMOTE 時才跑 ----
+let remoteInfo = null;                                  // 完整畫面裡的 remote：遠端的設定與 Tailscale 的檢查結果（不含通行碼）
+let statusAt = 0;                                       // 收到狀態的時間：遠端每 2 秒才一則，會議時間在中間自己往前算
+let rec = null, recState = null;                        // 這支手機的收音程式（recorder.js）和它最近一次的狀態
+const hooks = { rec: [], status: [] };                  // remote.js 的收音列、版面：收音狀態、會議狀態變了就呼叫
+const REC_LIVE = new Set(["recording", "paused", "interrupted", "needs_tap"]);   // 這支手機正在錄一場（還沒按結束）
+const REC_WAIT = new Set(["paused", "interrupted", "needs_tap"]);                // 按「繼續收音」就接著錄
+const REC_STOP = new Set([...REC_LIVE, "ending"]);
+const NO_ACCESS = "這台裝置沒有權限，請確認 Tailscale 登入的是你自己的帳號";
+const TS_DOWN = "電腦的 Tailscale 設定有問題，暫時連不上，每 30 秒自動再試一次";
+const WS_SILENT = 12000, WS_SLOW = 30000;              // 12 秒沒收到任何訊息（ping 也算）就重連；Tailscale 有問題時 30 秒試一次
+const RWS = { blocked: false, timer: 0, watch: 0, last: 0, tries: 0, loaded: false };
+const PC_PAUSE_TIP = "暫停時麥克風和系統音訊都不收、不錄、不辨識；會議時間照走。按「繼續」接著同一場會議";
+const ROOM_PAUSE_TIP = "暫停時手機停止收音，這段時間不錄、不辨識；會議時間照走。按「繼續」請手機接著收音（手機可能要點一下「繼續收音」）";
+function fire(kind, x) { for (const f of hooks[kind].slice()) { try { f(x); } catch (e) { /* 版面的錯不影響面板 */ } } }
+let tokenP = null;
+function remoteToken(force) {   // GET /api/remote/token 一定要帶 X-Remote: 1（別的網站帶不了自訂標頭）
+  if (!force && TOKEN) return Promise.resolve(TOKEN);
+  if (tokenP) return tokenP;
+  const p = tokenP = fetch("/api/remote/token", { headers: { "X-Remote": "1" }, cache: "no-store", credentials: "same-origin" })
+    .then(async (r) => {
+      if (!r.ok) {
+        let d = ""; try { d = (await r.json()).detail || ""; } catch (e) { /* 沒有說明 */ }
+        const err = new Error(d || `HTTP ${r.status}`); err.status = r.status; throw err;
+      }
+      const j = await r.json();
+      if (!j || !j.token) throw new Error("拿不到通行碼");
+      TOKEN = String(j.token);
+      return TOKEN;
+    });
+  p.then(() => { if (tokenP === p) tokenP = null; }, () => { if (tokenP === p) tokenP = null; });
+  return p;
+}
+async function refreshToken() {
+  if (COMPANY) { companyBadToken(); return false; }   // 公司版：通行碼不對（可能換過了）就請使用者貼新的，不重送
+  if (!REMOTE) return false;
+  try { await remoteToken(true); return true; } catch (e) { if (e.status === 403) blockRemote(); return false; }
+}
+function linkNote(msg) { const n = $("link-err"); if (n) { n.textContent = msg || ""; n.style.display = msg ? "block" : "none"; } }
+function blockRemote() {   // 帳號不對：重新整理之前不再連
+  RWS.blocked = true; clearTimeout(RWS.timer); dropSocket(); linkNote(NO_ACCESS); renderStatus();
+}
+function dropSocket() {
+  const old = ws; ws = null; clearTimeout(RWS.watch);
+  if (old) { old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) { /* 已經關了 */ } }
+  if (connected) { connected = false; renderStatus(); }
+}
+function connectRemote(delay) {
+  clearTimeout(RWS.timer);
+  if (RWS.blocked) return;
+  if (delay) { RWS.timer = setTimeout(() => connectRemote(0), delay); return; }
+  dropSocket();
+  remoteToken(false).then(openSocket, linkTrouble);
+}
+function backoff() { const ms = RWS.tries ? Math.min(1000 * 2 ** (RWS.tries - 1), 8000) : 0; RWS.tries++; return ms; }   // 0、1、2、4、8 秒
+function linkTrouble(e) {   // 拿不到通行碼：帳號不對就停；Tailscale 有問題慢慢試；網路不通照一般的退避
+  if (e && e.status === 403) blockRemote();
+  else if (e && e.status === 503) { linkNote(TS_DOWN + (e.message ? `（${e.message}）` : "")); connectRemote(WS_SLOW); }
+  else connectRemote(Math.max(1000, backoff()));
+}
+function openSocket(tok) {
+  if (RWS.blocked) return;
+  const sock = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`);
+  ws = sock; heard(sock);
+  sock.onopen = () => { if (ws === sock) { sock.send(tok); heard(sock); } };   // 第一則訊息是通行碼
+  sock.onmessage = (e) => {
+    if (ws !== sock) return;
+    heard(sock);
+    let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (!connected) { connected = true; RWS.tries = 0; linkNote(""); remoteLoads(); if (msg.type !== "snapshot") renderStatus(); }
+    if (msg.type !== "ping") onMessage(msg);
+  };
+  sock.onerror = () => { /* 接著會有 onclose；沒有的話靠 12 秒的看門狗 */ };
+  sock.onclose = (e) => {
+    if (ws !== sock) return;
+    ws = null; clearTimeout(RWS.watch); connected = false; renderStatus();
+    const code = e && e.code;
+    if (code === 4403) blockRemote();
+    else if (code === 4503) { linkNote(TS_DOWN); connectRemote(WS_SLOW); }
+    else if (code === 4401) remoteToken(true).then(() => connectRemote(backoff()), linkTrouble);   // 電腦重新啟動過：重拿通行碼
+    else if (code === 4408) connectRemote(backoff());   // 推送積太多被斷開：重連，拿完整畫面
+    else connectRemote(Math.max(1000, backoff()));
+  };
+}
+function heard(sock) {   // Safari 斷網時不一定會觸發 onclose：12 秒沒收到任何訊息就自己重連
+  RWS.last = performance.now(); clearTimeout(RWS.watch);
+  RWS.watch = setTimeout(() => { if (ws === sock) connectRemote(0); }, WS_SILENT);
+}
+function remoteWake() {   // 回到前景、網路恢復：連線早就斷了的話馬上重連，不等看門狗
+  if (RWS.blocked || document.visibilityState === "hidden") return;
+  if (!ws || performance.now() - RWS.last > WS_SILENT) connectRemote(0);
+}
+function remoteLoads() {   // 連上（和重新連上）時：會議清單、沒有正常結束的會議；金鑰和名詞表只讀一次
+  loadMeetings().catch((e) => showError("讀不到會議清單：" + e.message));
+  loadUnfinished().catch((e) => showError("讀不到未完成的會議：" + e.message));
+  if (RWS.loaded) return;
+  RWS.loaded = true;
+  api("/api/key").then((k) => { keyInfo = k; renderStatus(); }).catch(() => { /* 狀態列不顯示金鑰 */ });
+  loadGlossaries();
+}
+function loadRemoteScripts() {   // 收音程式和手機版面只有遠端才載入（電腦面板的 CSP 也不允許）；照順序執行
+  for (const src of ["/recorder.js", "/remote.js"]) {
+    const s = document.createElement("script"); s.src = src; s.async = false;
+    if (src === "/recorder.js") s.onload = initRec;
+    s.onerror = () => showError(src === "/recorder.js" ? "手機收音的程式載入失敗，這個頁面只能看、不能錄音。請重新整理再試"
+      : "手機版面載入失敗，請重新整理再試");
+    document.head.append(s);
+  }
+}
+function loadPcScripts() {   // 公司版：收音程式和這一頁開麥克風的部分，同一個來源、照順序執行（公司版的 CSP 允許 script-src 'self'）
+  let done = false;
+  const finish = (ok) => {   // 兩個都有結果之後才連線：收音程式之後不再換，計時器從頭到尾用同一個時鐘
+    if (done) return;
+    done = true;
+    if (ok) initPcRec();
+    if (!pc) { CWS.failed = true; showError(PC_LOAD_FAIL); $("live").disabled = true; }
+    companyOnline();
+  };
+  for (const src of ["/recorder.js", "/pc-capture.js"]) {
+    const s = document.createElement("script"); s.src = src; s.async = false;
+    if (src === "/pc-capture.js") s.onload = () => finish(true);
+    s.onerror = () => finish(false);
+    document.head.append(s);
+  }
+}
+function initRec() {   // 重新整理過也一樣：init 接回上次還沒送完的錄音，錄到一半的會變成「請按繼續收音」，不會自己開始錄
+  if (rec || !window.MTRecorder) return;
+  try { rec = window.MTRecorder.create({ getToken: remoteToken }); }
+  catch (e) { showError("手機收音無法啟動：" + e.message); return; }
+  rec.on(onRec);
+  rec.init().catch((e) => showError("讀不到手機上先前的錄音：" + e.message));
+}
+function onRec(s) {
+  const was = recState; recState = s;
+  syncGuard();
+  if (!was || was.state !== s.state || was.meeting_id !== s.meeting_id) renderStatus();
+  fire("rec", s);
+}
+function ownRoom(states) {   // 畫面上這一場就是這支手機正在錄的：暫停、繼續、★、結束交給收音程式，不經過電腦
+  return !!(rec && recState && (states || REC_LIVE).has(recState.state) && recState.meeting_id != null && recState.meeting_id === meetingId);
+}
+function startRoom(opts) {   // 一定要在按下的當下同步呼叫（iOS 要使用者操作才能開麥克風）：在這之前不能 await
+  if (PC_REC) {   // 公司版：只做逐字稿，送給伺服器的就是這幾項（多的伺服器不收）；麥克風的處理照伺服器的設定
+    if (!rec) return Promise.reject(new Error("收音的程式還沒載入，請稍等或重新整理"));
+    return rec.startMeeting({ title: opts.title, language: opts.language, glossary: null, analysis: "none", pins: [], project: null,
+      screen_send: false, terms: opts.terms, agc: REC_CFG.auto_gain });
+  }
+  if (!rec) return Promise.reject(new Error("手機收音的程式還沒載入，請稍等或重新整理"));
+  return rec.startMeeting({ ...opts, agc: !$("room-raw").checked, extMic: $("room-ext").checked });
+}
+function roomResume() {   // 「繼續收音」：一樣要在按下的當下同步呼叫
+  if (!rec || !rec.tapResume()) { showError("現在不能繼續收音"); return false; }
+  showError(""); return true;
+}
+function roomPause() {
+  if (!rec) return;
+  rec.pause().then((ok) => { if (!ok && recState && !REC_WAIT.has(recState.state)) showError("現在不能暫停"); },
+    (e) => showError("無法暫停：" + e.message));
+}
+function roomEnd() {
+  if (!rec || !recState) return;
+  if (recState.state === "ending") { notice(COMPANY ? "這個瀏覽器正在把剩下的錄音送到伺服器，送完就會結束" : "手機正在把剩下的錄音送到電腦，送完就會結束"); return; }
+  const sec = Math.ceil(recState.unsent_sec || 0);
+  const first = COMPANY ? `這個瀏覽器會先把還沒送到伺服器的 ${secText(sec)}錄音送完，送完才算結束；這段時間請不要關掉這一頁。`
+    : `手機會先把還沒送到電腦的 ${secText(sec)}錄音送完，送完才算結束；這段時間請不要關掉這一頁。`;
+  if (!confirm("結束這場會議？" + (sec > 0 ? first
+    : "結束後就不再收音。"))) return;
+  rec.end().catch((e) => showError("無法結束：" + e.message));
+}
+function roomMark(note) {   // ★ 也是收音串流裡的一筆：離線時按的也不會丟，送到電腦後出現在逐字稿
+  if (!rec || !rec.mark(note || "")) { showError(COMPANY ? "無法標記：現在沒有在錄音" : "無法標記：手機現在沒有在錄音"); return false; }
+  const t = meetingNow();
+  notice("已標記 ★" + (t != null && ownRoom() ? " " + mmss(t) : "") + (COMPANY ? "（送到伺服器後會出現在逐字稿）" : "（送到電腦後會出現在逐字稿）"));
+  return true;
+}
+function meetingNow() {   // 會議時間（秒）：即時會議在兩則狀態之間自己往前算
+  const s = status; if (!s || s.meeting_t == null) return null;
+  return s.running && !s.stopping && s.asr_lag != null ? s.meeting_t + Math.max(0, performance.now() - statusAt) / 1000 : s.meeting_t;
+}
+// 錄音中、正在結束、或還有錄音沒送到電腦時，離開這一頁會停止收音：攔下返回（多放一筆歷史紀錄），能問的瀏覽器在關分頁時也問
+let guardPushed = false;
+function guardNeeded() {   // 只能看的分頁（另一個分頁在錄）：還沒送到的不是這個分頁的，離開也不會停止收音
+  const s = recState;
+  return !!(s && s.state !== "other_tab" && (REC_STOP.has(s.state) || s.state === "starting" || s.unsent_sec > 0));
+}
+function syncGuard() { if (guardNeeded() && !guardPushed) { history.pushState({ mtGuard: 1 }, ""); guardPushed = true; } }
+function onBack() {
+  if (!guardPushed) return;
+  guardPushed = false;
+  if (guardNeeded() && !confirm(COMPANY ? "還在錄音，或還有錄音沒送到伺服器。離開這一頁會停止收音（還沒送到的先留在這個瀏覽器）。確定要離開嗎？"
+    : "還在錄音，或還有錄音沒送到電腦。離開這一頁會停止收音（還沒送到的先留在手機上）。確定要離開嗎？")) {
+    history.pushState({ mtGuard: 1 }, ""); guardPushed = true; return;
+  }
+  history.back();
+}
+function onLeave(e) { if (guardNeeded()) { e.preventDefault(); e.returnValue = ""; } }
+// 開會前的設定：收音來源預設是這支手機（電腦的收音要 remote.json 允許才看得到），分析寫明資料會送去哪裡
+function remoteForm() {
+  const room = el("label", "pre"), rb = el("input"); room.id = "src-room-l"; rb.type = "checkbox"; rb.id = "src-room"; rb.checked = true;
+  room.append(rb, " 現場（手機收音）");
+  room.title = "用這支手機的麥克風收整間的聲音（實體會議、上課）。錄音先存在手機上再送到電腦，由電腦辨識、分析、存檔";
+  const raw = el("label", "pre"), cb = el("input"); raw.id = "room-raw-l"; cb.type = "checkbox"; cb.id = "room-raw"; cb.checked = pref("room-raw", false);
+  raw.append(cb, " 原音（不用手機的降噪）");
+  raw.title = "手機預設會降噪、自動調整音量；在大教室錄遠處的講者時，原音有時比較清楚";
+  const ext = el("label", "pre"), eb = el("input"); ext.id = "room-ext-l"; eb.type = "checkbox"; eb.id = "room-ext"; eb.checked = pref("room-ext", false);
+  ext.append(eb, " 外接麥克風");
+  ext.title = "手機接了外接麥克風（例如夾在講者身上的無線麥克風）才勾：改用外接的。沒勾時一律用手機內建的麥克風，不會用到耳機上的麥克風";
+  $("src-sys").parentElement.before(room, raw, ext);
+  $("src-sys").checked = $("src-mic").checked = false;
+  rb.onchange = () => { if (rb.checked) $("src-sys").checked = $("src-mic").checked = false; applyRemote(); };   // 手機收音只能單獨選
+  for (const k of ["sys", "mic"]) $("src-" + k).addEventListener("change", () => { if ($("src-" + k).checked) rb.checked = false; applyRemote(); });
+  cb.onchange = () => savePref("room-raw", cb.checked);
+  eb.onchange = () => savePref("room-ext", eb.checked);
+  const note = el("span", "srcnote pre"); note.id = "analysis-note";
+  $("analysis").parentElement.after(note);
+  $("analysis").addEventListener("change", () => {   // 每台裝置記住自己的選擇（第一次預設 Claude）
+    try { localStorage.setItem("analysis", $("analysis").value); } catch (e) { /* 存不了就算了 */ }
+    applyRemote();
+  });
+}
+function applyRemote() {   // 遠端：電腦的收音、畫面擷取要 remote.json 允許才出現
+  if (!REMOTE) return;
+  const r = remoteInfo || {}, pc = !!r.allow_pc_capture, shot = !!r.allow_screen;
+  for (const k of ["sys", "mic"]) {
+    $("src-" + k).parentElement.style.display = pc ? "" : "none";
+    if (!pc) $("src-" + k).checked = false;
+  }
+  $("room-raw-l").style.display = $("room-ext-l").style.display = $("src-room").checked ? "" : "none";
+  $("screen-send-l").style.display = $("screen-btn").style.display = shot ? "" : "none";
+  if (!shot) { $("screen-send").checked = false; if (scr.open) { scr.open = false; dropPreview(); syncScreen(); } }
+  if (pc && !applyRemote.probed) { applyRemote.probed = true; api("/api/devices").then(applyDevices).catch(() => { /* 開始時會再找一次 */ }); }
+  $("analysis-note").textContent = $("analysis").value === "claude"
+    ? "選 Claude：逐字稿會從你的電腦送到 Anthropic（做 Claude 的公司）分析和翻譯；錄音不會送出"
+    : "不連網：手機的錄音只送到你自己的電腦，在電腦上辨識，不會送到別的地方";
+}
+function startRemote() {
+  document.body.classList.add("remote");
+  const n = el("div"); n.id = "link-err"; $("error").after(n);
+  remoteForm(); applyRemote();
+  window.MTPanel = {   // remote.js（手機版面、收音列）用的
+    on(kind, fn) { hooks[kind].push(fn); if (kind === "rec" && recState) fn(recState); },
+    rec: () => rec, recState: () => recState, status: () => status, meetingId: () => meetingId, after: () => after,
+    meetingNow, ownRoom, roomResume, roomPause, roomEnd, roomMark, api, $, el, notice, showError, mmss, secText, REC_LIVE, REC_WAIT,
+  };
+  addEventListener("popstate", onBack);
+  addEventListener("beforeunload", onLeave);
+  document.addEventListener("visibilitychange", remoteWake);
+  addEventListener("online", remoteWake);
+  loadRemoteScripts();
+  renderStatus(); connect();
+}
+// ---- 公司版：只做逐字稿，用這個瀏覽器的麥克風收音，其他功能都收起來。只有 COMPANY 時才跑 ----
+let pc = null;                                          // pc-capture.js：選麥克風、開麥克風、音量，還有分頁被蓋住時也照走的計時器
+const REC_DEFAULTS = { pump: true, honor_visibility: false, echo_cancellation: false, noise_suppression: false, auto_gain: true,
+  silent_warn_sec: 3, ws_ping_sec: 1, ws_silent_sec: 15 };
+function recCfg() {   // 伺服器放在 <html> 上的收音設定；沒有、或讀不懂就用預設值
+  const out = Object.assign({}, REC_DEFAULTS);
+  let j = null; try { j = JSON.parse(document.documentElement.dataset.recCfg || ""); } catch (e) { j = null; }
+  if (j && typeof j === "object") for (const k of Object.keys(out)) {
+    if (typeof j[k] === typeof out[k] && (typeof j[k] !== "number" || (Number.isFinite(j[k]) && j[k] > 0))) out[k] = j[k];
+  }
+  return out;
+}
+const REC_CFG = COMPANY || PC_REC ? recCfg() : null;
+// 連線：ever＝連上過；lists＝會議清單讀了沒；failed＝收音的程式沒載到；clock＝計時器用哪一個（決定一次，之後不換）
+const CWS = { timer: 0, watch: 0, tries: 0, stopped: false, ever: false, lists: "none", failed: false, clock: null };
+const MIC = { granted: false, seq: 0, kind: "" };       // 麥克風那一列：瀏覽器允許了沒、試音的次序、旁邊那句話是哪一種
+const RL = { sig: "", refused: "" };                    // 收音那一行：畫過的內容（沒變就不重畫，按鈕才不會在按的時候被換掉）
+const TOKEN_ASK = "請貼上通行碼（在伺服器上執行 python -m meeting_tool.server_config url 會顯示）";
+const TOKEN_BAD = "通行碼不對（可能換過了），請貼上新的通行碼";
+const PC_LOAD_FAIL = "收音的程式載入失敗，這一頁只能看、不能錄音。請確認通道（SSH）還開著，再重新整理這一頁";
+const CO_PAUSE_TIP = "暫停時麥克風停止收音，這段時間不錄、不辨識；會議時間照走。按「繼續收音」接著錄";
+// 收音程式（recorder.js）畫面上的話預設是手機的說法：這裡換成這一頁的（收音的是這個瀏覽器，送到公司的伺服器）
+const PC_TEXTS = {
+  OTHER_TAB: "這個瀏覽器已經在別的分頁收音，這個分頁只能看",
+  IDB_DONE: "這個瀏覽器的暫存失效，錄音都已送到，可以重新整理",
+  IDB_LOAD_FAIL: "這個瀏覽器的暫存讀取失敗：先前沒送出的錄音還留在這個瀏覽器，請重新整理再試",
+  REMOTE_RESUME: "請在這一頁按「繼續收音」才會接著錄",
+  NO_NET_START: "連不上伺服器：請確認通道（SSH）還開著",
+  NO_NET_RESTART: "連不上伺服器，載不到收音的程式：請確認通道（SSH）還開著，再試一次",
+  MIC_DENIED: "瀏覽器沒有允許這個網頁用麥克風。請按網址列左邊的圖示 → 網站設定 → 麥克風 → 允許，然後重新整理這一頁",
+  MIC_BUSY: "麥克風正被別的程式使用，或被拔掉了：請先處理好",
+  MIC_NONE: "找不到麥克風：請確認麥克風已經接好",
+  REMOTE_ENDED: "伺服器已經結束這場會議，剩下的錄音補傳完就好",
+  ENDED: "已結束，錄音都送到伺服器了",
+  REFUSED_OLD: (sec) => "伺服器不收先前的錄音（那場可能已經刪除）：還有 " + sec + " 秒留在這個瀏覽器",
+  idbFail: (sec) => "這個瀏覽器的暫存失效，還沒送出的 " + sec + " 秒重新整理就會不見",
+  idbFull: (sec) => "這個瀏覽器的儲存空間不夠，錄音沒辦法先存在這個瀏覽器：請清出一些磁碟空間。還沒送出的 " + sec + " 秒，重新整理就會不見",
+  IDB_FULL_DONE: "這個瀏覽器的儲存空間不夠，錄音沒辦法先存在這個瀏覽器：請清出一些磁碟空間",
+  PC_RESTARTED: "伺服器的程式重新啟動過：這一頁照樣在錄，錄音照樣送到伺服器存起來，但這場不會再即時出現逐字稿" +
+    "（之後在「沒有正常結束的會議」按「補做辨識」）。要恢復即時逐字稿：按「結束這場錄音」，再開始新的一場",
+};
+function initPcRec() {   // 兩個檔都載入之後跑一次。pc 之後不再換：計時器從頭到尾用同一個時鐘
+  if (rec || pc || !window.MTRecorder || !window.MTPcCapture) return;
+  let p, r;
+  try {
+    p = window.MTPcCapture.create({ config: REC_CFG });
+    // 收音程式拿到 401 才會帶 force：通行碼換過了，請使用者再貼一次。錄音留在這個瀏覽器，存好新的通行碼之後照樣補傳
+    r = window.MTRecorder.create({ getToken: async (force) => { if (force) companyBadToken(); return TOKEN; }, env: p.env, texts: PC_TEXTS });
+  } catch (e) { return; }
+  pc = p; rec = r;
+  pc.on("level", micLevel); pc.on("devices", fillMics); pc.on("problem", micProblem);
+  rec.on(onRec);
+  rec.init().catch((e) => showError("讀不到這個瀏覽器上先前的錄音：" + e.message));
+  syncMicBtn();
+  pc.permission().then((st) => { if (st === "granted") micGranted(); }, () => { /* 不知道就等使用者按 */ });
+}
+function tokenBox(msg) { const box = $("token-box"); if (!box) return; $("token-msg").textContent = msg; box.style.display = "block"; }
+function companyOnline() {   // 收音的程式有結果之後：有通行碼就連線、讀清單，沒有就請使用者貼
+  if (!TOKEN) { tokenBox(TOKEN_ASK); renderStatus(); return; }
+  connect(); companyLoads();
+}
+function companyLoads() {   // 會議清單、沒有正常結束的會議（連上和每次重新連上都讀）
+  CWS.lists = "loading";
+  const bad = (what) => (e) => { if (TOKEN) showError(what + e.message); throw e; };   // 通行碼不對時已經在請使用者貼了，不重複
+  Promise.all([loadMeetings().catch(bad("讀不到會議清單：")), loadUnfinished().catch(bad("讀不到未完成的會議："))])
+    .then(() => { CWS.lists = "ok"; }, () => { CWS.lists = "none"; });
+}
+function companyDrop() {   // 關掉連線，取消等著重連的和看門狗
+  const T = CWS.clock;
+  if (T) { T.clearTimeout(CWS.timer); T.clearTimeout(CWS.watch); }
+  CWS.timer = CWS.watch = 0;
+  dropSocket(); renderLink();
+}
+function companyBadToken() {   // 伺服器說通行碼不對（401、關閉碼 4401）：忘掉、不再重連，請使用者貼新的。正在錄的不動（錄音留在這個瀏覽器）
+  const box = $("token-box");
+  if (box && box.style.display === "block") return;   // 已經在問了
+  forgetToken();
+  CWS.stopped = true; companyDrop();
+  tokenBox(TOKEN_BAD); renderStatus();
+}
+function companyForget() {   // 「忘記通行碼」
+  forgetToken();
+  CWS.stopped = true; companyDrop();
+  tokenBox(TOKEN_ASK); renderStatus();
+}
+function companySaveToken() {
+  const v = $("token-in").value.trim();
+  if (!v) return;
+  if (!/^[\x21-\x7e]+$/.test(v)) { tokenBox(TOKEN_BAD); return; }   // 通行碼只有英數字和 - _：貼到別的東西了
+  TOKEN = v; keepToken(v, $("token-keep").checked);
+  $("token-in").value = ""; $("token-box").style.display = "none";
+  CWS.stopped = false; CWS.tries = 0;
+  connect(); companyLoads();
+}
+function companyBackoff() { const ms = Math.min(1000 * 2 ** CWS.tries, 8000); CWS.tries++; return ms; }   // 1、2、4、8、8… 秒
+function companyHeard(sock) {   // 伺服器每秒至少一則（沒事也有 ping）：太久沒收到就是連線死了，自己重連，不等 onclose
+  const T = CWS.clock;
+  T.clearTimeout(CWS.watch);
+  CWS.watch = T.setTimeout(() => { if (ws === sock) connectCompany(0); }, REC_CFG.ws_silent_sec * 1000);
+}
+function connectCompany(delay) {
+  // 計時器：有收音程式就用它的時鐘（分頁被蓋住時，靠聲音和伺服器的訊息帶著走），沒有才用瀏覽器的
+  const T = CWS.clock || (CWS.clock = pc ? pc.env.clock : window);
+  T.clearTimeout(CWS.timer); CWS.timer = 0;
+  if (CWS.stopped || !TOKEN) return;
+  if (delay) { CWS.timer = T.setTimeout(() => connectCompany(0), delay); return; }
+  companyDrop();
+  let sock;
+  try { sock = new WebSocket(`ws://${location.host}/ws`); } catch (e) { connectCompany(companyBackoff()); return; }
+  ws = sock; companyHeard(sock);
+  sock.onopen = () => { if (ws === sock) { sock.send(TOKEN); companyHeard(sock); } };   // 第一則訊息是通行碼（不放在網址上）
+  sock.onmessage = (e) => {
+    if (ws !== sock) return;
+    companyHeard(sock);
+    if (pc) pc.pump();
+    let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (!msg || typeof msg !== "object") return;
+    if (!connected) {   // 收到第一則才算連上（通行碼不對的話，伺服器不會送任何東西就關掉）
+      connected = true; CWS.tries = 0; CWS.ever = true;
+      if (CWS.lists === "none") companyLoads();
+      if (msg.type !== "snapshot") renderStatus();
+      renderLink();
+    }
+    if (msg.type !== "ping") onMessage(msg);
+  };
+  sock.onerror = () => { /* 接著會有 onclose；沒有的話靠看門狗 */ };
+  sock.onclose = (e) => {
+    if (ws !== sock) return;
+    ws = null; T.clearTimeout(CWS.watch); CWS.watch = 0;
+    const was = connected; connected = false;
+    if (CWS.lists === "ok") CWS.lists = "none";
+    const code = e && e.code;
+    if (code === 4401) { renderStatus(); companyBadToken(); return; }
+    // 4408：推送積太多被伺服器斷開，馬上重連拿完整畫面。其他（通道斷了、伺服器沒開、1006）：1、2、4、8 秒再試，一直試
+    connectCompany(code === 4408 && was ? 0 : companyBackoff());
+    renderStatus(); renderLink();
+  };
+}
+function companyWake() {   // 回到這個分頁、網路恢復：沒有連線就馬上重連；到期的計時器也馬上跑
+  if (pc) pc.pump();
+  if (CWS.stopped || !TOKEN || !CWS.clock) return;   // 還沒開始連（收音的程式還在載入）
+  if (!ws) connectCompany(0);
+}
+function renderLink() {   // 連線斷了：照實寫，也寫清楚收音有沒有停
+  if (!COMPANY) return;
+  const down = !connected && !!TOKEN && !CWS.stopped && (CWS.ever || CWS.tries > 0);
+  const on = !!(recState && (recState.state === "recording" || recState.state === "interrupted"));
+  linkNote(!down ? "" : "和伺服器的連線中斷，正在重連…"
+    + (on ? "收音沒有停：錄音先存在這個瀏覽器，連上後自動補傳。請不要關掉這一頁，並確認通道（SSH）的視窗還開著。" : ""));
+}
+function companyPausedText(s) {
+  const at = mmss(s.paused_at || 0);
+  if (ownRoom()) return `已暫停（從 ${at} 起）：這段時間不錄音。按「繼續收音」接著錄，按「停止」結束這場會議。`;
+  return `收音的分頁已暫停（從 ${at} 起）：這段時間不會有逐字稿。請到收音的那個分頁按「繼續收音」。`;
+}
+// 麥克風那一列：選哪一支、試音、音量、旁邊的一句話
+function fillMics(list) {   // 瀏覽器還沒允許麥克風時拿不到名稱：只有「系統預設的麥克風」
+  const sel = $("mic"); if (!sel) return;
+  list = list || [];
+  sel.replaceChildren();
+  if (!list.some((d) => d.deviceId === "default")) { const o = el("option", null, "系統預設的麥克風"); o.value = ""; sel.append(o); }
+  for (const d of list) { const o = el("option", null, d.label || "沒有名稱的麥克風"); o.value = d.deviceId; sel.append(o); }
+  const cur = pc ? pc.selected().deviceId : "";
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : sel.options[0].value;
+}
+function syncMicBtn() {
+  const b = $("mic-test"); if (!b) return;
+  const text = !MIC.granted ? "允許使用麥克風" : pc && pc.preview.active() ? "停止試音" : "試麥克風";
+  if (b.textContent !== text) b.textContent = text;
+  b.disabled = !pc;
+}
+function micNote(kind, text) {
+  const n = $("mic-state"); if (!n) return;
+  MIC.kind = text ? kind : ""; n.textContent = text || ""; n.className = "srcnote" + (!text ? "" : kind === "error" ? " bad" : " warn");
+}
+function micGranted() { MIC.granted = true; syncMicBtn(); pc.devices().then(fillMics, () => { /* 清單照舊 */ }); }
+function micTest() {   // 在按下去的事件裡直接呼叫：第一次按就是請瀏覽器允許麥克風
+  if (!pc) return;
+  const my = ++MIC.seq;
+  if (pc.preview.active()) { pc.preview.stop(); syncMicBtn(); return; }
+  if (recState && (REC_STOP.has(recState.state) || recState.state === "starting")) return;   // 正在錄：音量本來就在動，不另外開麥克風
+  if (MIC.kind === "error") micNote("", "");
+  pc.preview.start().then(() => { if (my === MIC.seq) micGranted(); }, (e) => {
+    if (my !== MIC.seq) return;   // 自己按了停止，或換了一支麥克風
+    syncMicBtn(); micNote("error", window.MTRecorder.captureError(e));
+  });
+  syncMicBtn();
+}
+function micChange() {
+  if (!pc) return;
+  const testing = pc.preview.active();
+  pc.select($("mic").value);
+  if (testing) { pc.preview.stop(); micTest(); }   // 正在試音：換成新選的那一支
+}
+function micLevel(l) {
+  const bar = $("mic-meter"); if (!bar) return;
+  bar.firstElementChild.style.width = Math.round(Math.max(0, Math.min(1, (l.db + 60) / 60)) * 100) + "%";
+  syncMicBtn();
+}
+function micProblem(p) {
+  if (p.kind === "silent") micNote("silent", p.message || "麥克風沒有聲音（是不是按到靜音？）");
+  else if (p.kind === "silent_end") { if (MIC.kind === "silent") micNote("", ""); }
+  else if (p.kind === "switched") { micNote("switched", p.message); pc.devices().then(fillMics, () => { /* 清單照舊 */ }); }
+  else if (p.kind === "none") { if (MIC.kind === "switched") micNote("", ""); }
+}
+// 收音那一行（狀態列下面）：這個瀏覽器的收音程式現在怎麼了。只看收音程式自己的狀態，不靠伺服器的狀態
+function recLine(s) {
+  const st = s.state, un = s.unsent_sec || 0, left = secText(Math.ceil(un));
+  if (st === "idle") {
+    if (s.error) return [s.error, "bad"];
+    if (un > 0) return [`先前的錄音還有 ${left}正在補傳到伺服器，請不要關掉這一頁`, "warn"];
+    return ["", ""];
+  }
+  if (st === "starting") return ["準備中：" + (s.message || ""), ""];
+  if (st === "recording") {
+    if (s.link === "slow" || s.link === "down")
+      return [`收音中，但連不上伺服器：已經錄的 ${left}先存在這個瀏覽器，連上後自動補傳`, s.unsent_level === "red" ? "bad" : "warn"];
+    return ["收音中" + (un >= 5 ? `，還有 ${Math.round(un)} 秒沒送到伺服器` : ""), "ok"];
+  }
+  if (st === "paused") return ["已暫停", "warn"];
+  if (st === "interrupted") return ["收音中斷，正在恢復", "warn"];
+  if (st === "needs_tap") return ["收音停了：" + (s.error || s.message || "").replace(/^收音停了[，：]/, ""), "bad"];
+  if (st === "ending") return [`結束中：還有 ${left}的錄音要送到伺服器，請不要關掉這一頁`, "warn"];
+  if (st === "ended") return s.message ? [s.message, ""] : [s.error || "", s.error ? "bad" : ""];
+  if (st === "other_tab") return ["這個瀏覽器已經有另一個分頁在收音，這個分頁只能看", "warn"];
+  return [st, ""];
+}
+function renderRec() {
+  const line = $("rec-line"), s = recState; if (!line) return;
+  renderRefused();
+  const show = !!(s && (s.state !== "idle" || s.error || s.idb_warning || s.unsent_sec > 0));
+  const [text, cls] = show ? recLine(s) : ["", ""], st = s ? s.state : "";
+  // 畫面上不是這一場（伺服器的程式重新啟動過、通道斷著的時候重新整理過）：上面的暫停、停止用不了，這裡自己有一組
+  const lone = !!s && REC_STOP.has(st) && !ownRoom(REC_STOP);
+  const want = { pause: lone && (st === "recording" || st === "interrupted"), resume: (lone && REC_WAIT.has(st)) || st === "needs_tap",
+    end: lone && REC_LIVE.has(st), check: st === "other_tab" };
+  const extra = !show ? [] : [s.idb_warning ? ["bad", s.idb_warning] : null, s.pc_restarted ? ["warn", PC_TEXTS.PC_RESTARTED] : null].filter(Boolean);
+  const sig = JSON.stringify([show, text, cls, want, extra]);
+  if (sig === RL.sig) return;
+  RL.sig = sig;
+  line.style.display = show ? "block" : "none";
+  line.className = cls;
+  RL.text.textContent = text;
+  RL.btns.replaceChildren(...["pause", "resume", "end", "check"].filter((k) => show && want[k]).map((k) => RL[k]));
+  RL.extra.replaceChildren(...extra.map(([c, t]) => el("div", c, t)));
+}
+function renderRefused() {   // 伺服器不收的先前錄音（那場刪掉了等）：不會再送，使用者確認了才刪
+  const box = $("rec-refused"), s = recState; if (!box) return;
+  const gone = s ? s.refused_sec || 0 : 0;
+  const text = gone > 0 ? `伺服器不收先前的錄音${s.refused_detail ? `（${s.refused_detail}）` : ""}：還有 ${secText(Math.ceil(gone))}的錄音留在這個瀏覽器，不會再送。` : "";
+  if (text === RL.refused) return;
+  RL.refused = text;
+  RL.goneText.textContent = text; box.style.display = text ? "block" : "none";
+}
+function companyRec() {   // 收音程式的狀態變了
+  renderRec(); renderLink(); syncMicBtn();
+  if (pc && !MIC.granted && recState && recState.state === "recording") micGranted();   // 開得了麥克風：瀏覽器已經允許，清單有名稱了
+}
+function companyStatus() {   // 每次重畫狀態列之後
+  renderRec();
+  if (CWS.failed) { if (!$("error").textContent) showError(PC_LOAD_FAIL); $("live").disabled = true; }   // 完整畫面會清掉錯誤列：這句要一直看得到
+}
+// 開會前的設定只留主題、語言、專有名詞、麥克風；其他（分析、名詞表、釘選、專案、畫面、重播…）這一版沒有，收起來
+function companyForm() {
+  for (const id of ["analysis", "glossary", "pin-btn", "proj-btn", "screen-send-l", "screen-btn", "src-sys", "src-mic", "speed", "start", "tech", "zh",
+    "showhidden", "blocks", "recap", "qa", "sum-btn", "copy-btn", "exp-items", "sum-prog", "sum-dlg", "searches", "pins", "proj", "screen", "screens"]) {
+    const e = $(id); if (!e) continue;
+    (e.parentElement && e.parentElement.localName === "label" ? e.parentElement : e).classList.add("co-hide");
+  }
+  $("exp-items").checked = false;
+  $("open").title = "開啟這場會議來看，可以下載紀錄";
+  $("pause").title = CO_PAUSE_TIP;
+  const help = $("terms-box").querySelector(".n");
+  if (help) help.textContent = "一行一個：人名、產品名、專案代號、縮寫。辨識時會優先寫成這些寫法。只在公司的伺服器上辨識時使用。";
+  const btn = (id, text, fn, cls) => { const b = el("button", cls || null, text); b.id = id; b.onclick = fn; return b; };
+  if (PC_REC) {
+    const ml = el("label", "pre", "麥克風 "), sel = el("select"); ml.id = "mic-l"; sel.id = "mic"; sel.onchange = micChange; ml.append(sel);
+    const meter = el("span"); meter.id = "mic-meter"; meter.title = "麥克風聽到的聲音大小"; meter.append(el("i"));
+    const ms = el("span", "srcnote"); ms.id = "mic-state";
+    $("live").before(ml, btn("mic-test", "", micTest, "pre"), meter, ms);
+    fillMics([]); syncMicBtn();
+  }
+  const note = el("div", null, "公司版：只做逐字稿。聲音從這個瀏覽器送到公司的伺服器辨識，不會送到公司以外。分析、翻譯、會後摘要這一版還沒有。");
+  note.id = "co-note";
+  const fb = btn("token-forget", "忘記通行碼", companyForget); fb.title = "這個瀏覽器不再留著通行碼，之後要再貼一次";
+  note.append(fb);
+  const line = el("div"); line.id = "rec-line";
+  RL.text = el("span"); RL.btns = el("span"); RL.extra = el("div"); line.append(RL.text, RL.btns, RL.extra);
+  RL.pause = btn("rec-pause", "暫停", () => roomPause());
+  RL.resume = btn("rec-resume", "繼續收音", () => { roomResume(); }, "primary");   // 在按下去的事件裡直接呼叫（開麥克風要使用者操作）
+  RL.end = btn("rec-end", "結束這場錄音", () => roomEnd());
+  RL.check = btn("rec-check", "重新檢查", () => { if (rec) rec.recheck().catch((e) => showError("無法重新檢查：" + e.message)); });
+  RL.check.title = "另一個分頁結束或關掉之後，按這裡改由這個分頁收音";
+  const le = el("div"); le.id = "link-err";
+  const gone = el("div"); gone.id = "rec-refused"; RL.goneText = el("span");
+  gone.append(RL.goneText, btn("rec-discard", "刪除這些錄音", () => {
+    const sec = recState ? Math.ceil(recState.refused_sec || 0) : 0;
+    if (!rec || !confirm(`確定要刪除留在這個瀏覽器的這 ${secText(sec)}錄音嗎？伺服器已經不收這段，刪了就找不回來。`)) return;
+    rec.discardRefused();
+  }));
+  $("status").after(note, line, le, gone);
+  // 通行碼：貼在框裡（不是 type=password，瀏覽器才不會問要不要存成密碼、同步出去），字用圓點遮住
+  const tb = el("div"); tb.id = "token-box";
+  const tm = el("div"); tm.id = "token-msg";
+  const row = el("div", "row"), ti = el("input", "secret"); ti.id = "token-in"; ti.type = "text";
+  ti.setAttribute("autocomplete", "off"); ti.setAttribute("spellcheck", "false");
+  ti.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); companySaveToken(); } };
+  const kl = el("label"), kc = el("input"); kc.type = "checkbox"; kc.id = "token-keep"; kl.append(kc, " 在這個瀏覽器記住通行碼");
+  kl.title = "不勾：關掉分頁就要再貼一次，比較安全。勾：存在這個瀏覽器裡，只在你自己一個人用的電腦上勾";
+  row.append(ti, kl, btn("token-save", "儲存", companySaveToken, "primary"));
+  tb.append(tm, row);
+  $("error").after(tb);
+}
+function startCompany() {
+  document.body.classList.add("company");
+  companyForm();
+  hooks.rec.push(companyRec); hooks.status.push(companyStatus);
+  addEventListener("popstate", onBack);        // 還在錄、還有錄音沒送到時離開這一頁：先問
+  addEventListener("beforeunload", onLeave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "hidden") companyWake(); });
+  addEventListener("online", companyWake);
+  renderStatus();
+  if (PC_REC) loadPcScripts(); else companyOnline();   // 收音的程式有結果之後才連線（loadPcScripts 最後會叫 companyOnline）
+}
+const PHONE_STATE = { starting: "準備中", recording: "錄音中", paused: "已暫停", interrupted: "收音中斷，正在恢復",
+  needs_tap: "等你在手機上按「繼續收音」", ending: "結束中，還在送剩下的錄音", ended: "已結束", other_tab: "在另一個分頁" };
+function roomChips(box, s) {   // 手機收音的會議：電腦和手機的面板都看得到手機那邊的狀況（status.remote）
+  const r = s.remote; if (!r || typeof r !== "object" || !s.running) return;
+  const C = COMPANY;   // 公司版：收音的是瀏覽器的一個分頁、送到伺服器，說法跟著換
+  const ago = Math.round(r.last_rx_ago || 0);
+  const [lt, lc] = r.link === "ok" ? ["正常", "ok"] : r.link === "slow" ? [`慢，${ago} 秒沒收到`, "warn"] : [`中斷，${secText(ago)}沒收到`, "bad"];
+  const c = chip(C ? "收音連線" : "手機連線", lt, lc);
+  c.title = C ? `瀏覽器收音：最後一次收到是 ${ago} 秒前，共收到 ${r.uploaded_mb || 0} MB。斷線時收音的分頁照樣錄、照樣存，連上後補送`
+    : `${r.label || "手機"}：最後一次收到是 ${ago} 秒前，共收到 ${r.uploaded_mb || 0} MB。斷線時手機照樣錄、照樣存，連上後補送`;
+  box.append(c);
+  if (r.phone_state) {
+    const what = C && r.phone_state === "needs_tap" ? "等你按「繼續收音」" : PHONE_STATE[r.phone_state] || r.phone_state;
+    const p = chip(C ? "瀏覽器收音" : "手機", what, r.phone_state === "recording" ? "ok" : "warn");
+    p.title = [r.device && "收音：" + r.device, r.level_db != null && `音量 ${Math.round(r.level_db)} dB`].filter(Boolean).join("\n");
+    box.append(p);
+  }
+  const un = Math.round(r.phone_unsent_sec || 0);
+  if (un >= 5) box.append(chip(C ? "還沒送到伺服器" : "手機還沒送到", secText(un), un > 300 ? "bad" : un > 60 ? "warn" : ""));   // 1–2 秒是正常在傳的
+  if (r.behind_sec > 3) box.append(chip("聲音落後", `${Math.round(r.behind_sec)} 秒`, r.behind_sec > 30 ? "bad" : "warn"));
+  if (r.gaps) {
+    const g = chip("收音中斷", `${r.gaps} 次，共 ${secText(Math.round(r.gap_sec || 0))}`, "warn");
+    g.title = "這幾段沒有錄到，逐字稿裡各有一行說明" + (r.zero_filled_sec ? `；另有 ${r.zero_filled_sec} 秒很短的空檔補成靜音` : "");
+    box.append(g);
+  }
+  if (r.pending_cmd && r.pending_cmd.text) box.append(chip(C ? "瀏覽器收音" : "手機", r.pending_cmd.text, "warn"));
+  if (!C && r.wake_lock === false && REC_LIVE.has(r.phone_state)) box.append(chip("手機螢幕", "可能會自動鎖定", "warn"));
+  if (r.idb_ok === false) box.append(chip(C ? "瀏覽器暫存" : "手機暫存", "失效：還沒送到的錄音只在記憶體裡，重新整理就會不見", "bad"));
+  if (r.acks_frozen) {
+    const f = C ? chip("伺服器存錄音", "出錯了：收音的分頁先留著還沒確認的錄音，之後再送", "bad")
+      : chip("電腦存錄音", "出錯了：手機先留著還沒確認的錄音，之後再送", "bad");
+    f.title = C ? "伺服器把錄音寫進硬碟時出錯。收音的分頁不會刪掉還沒確認的部分；可以先結束，之後在「沒有正常結束的會議」補做辨識"
+      : "電腦把手機的錄音寫進硬碟時出錯。手機不會刪掉還沒確認的部分；可以先結束，之後在「沒有正常結束的會議」補做辨識";
+    box.append(f);
+  }
+}
+function remoteHealthChip(box) {   // --remote 開著、Tailscale 和設定對不上（或查不到）：電腦和手機的面板都照實寫
+  const r = remoteInfo; if (!r || !r.enabled || !r.checked_at || r.ok === true) return;
+  const c = r.ok === false ? chip("手機、平板", "暫時不能連：這台電腦的 Tailscale 和遠端設定對不上", "bad")
+    : chip("手機、平板", "查不到 Tailscale 的狀態，照常服務", "warn");
+  c.title = (r.reasons || []).join("\n"); box.append(c);
+}
+// 開會前偵測收音裝置：沒有的就取消勾選並註明。接上之後再勾選即可，開始會議時會重新尋找裝置。
+function applyDevices(d) {
+  if (!d || !d.known) return;
+  for (const k of ["sys", "mic"]) {
+    const box = $("src-" + k);
+    if (d[k]) { $("src-" + k + "-note").textContent = ""; box.parentElement.title = d[k]; continue; }
+    box.checked = false;
+    $("src-" + k + "-note").textContent = "（沒有偵測到）";
+    box.parentElement.title = "這台電腦現在沒有這個裝置。接上之後再勾選即可，開始會議時會重新尋找。";
+  }
+}
+function showError(msg) { const e = $("error"); e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; }
+function nearBottom(box) { return box.scrollHeight - box.scrollTop - box.clientHeight < 60; }
+
+const rows = new Map(), lastOf = {};                    // seg_id → 那一行；每一路最後一句
+const rowSegs = new Map(), trs = new Map();             // 那一行 → 接在同一行的句子；seg_id → 中文翻譯
+function renderZh(row) {                                // 同一行的幾句各自翻譯，依序接起來
+  let zh = row.querySelector(".zh");
+  if (!zh) { zh = el("div", "zh"); row.append(zh); }
+  zh.textContent = (rowSegs.get(row) || []).map((id) => trs.get(id)).filter(Boolean).join(" ");
+}
+function setZh(id, text) {
+  trs.set(id, text);
+  const row = rows.get(id), box = $("transcript"), stick = nearBottom(box);
+  if (row) renderZh(row);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+function addSeg(s, flash) {
+  if (segs.has(s.seg_id)) return;                       // 重複收到不會出錯
+  segs.set(s.seg_id, s);
+  const box = $("transcript"), stick = nearBottom(box), prev = lastOf[s.source];
+  lastOf[s.source] = s;
+  let row;
+  // 講者沒停頓、被強制切開的話：下一句接在同一行
+  if (prev && (prev.cut_reason === "forced" || prev.cut_reason === "max") && s.kind !== "skip" && prev.kind === s.kind && !s.dup_of
+      && rows.get(prev.seg_id) === box.lastElementChild && rowSegs.get(rows.get(prev.seg_id)).length < 3) {   // 太長的段落對不上翻譯
+    row = rows.get(prev.seg_id);
+    const x = row.querySelector(".x");
+    x.insertBefore(document.createTextNode(" " + s.text), x.querySelector(".tag"));   // 標籤留在行尾
+    rowSegs.get(row).push(s.seg_id);
+  } else {
+    const mark = s.kind === "skip" || s.kind === "pause";   // 不是講的話：略過了多少、暫停了多久
+    // room：手機在現場收音，整間的聲音，不是我也不是對方，不加「我：」；中斷那一行的文字由伺服器寫好
+    row = el("div", "seg " + (mark ? s.kind : s.source === "mic" ? "mic" : s.source === "room" ? "room" : "sys"));
+    row.append(el("span", "t", mmss(s.t_start)), el("span", "x", (s.source === "mic" && !mark ? "我：" : "") + s.text));
+    if (s.kind === "recovered") row.querySelector(".x").append(el("span", "tag", "會後補辨識"));
+    box.append(row);
+    rowSegs.set(row, [s.seg_id]);
+  }
+  rows.set(s.seg_id, row);
+  if (trs.has(s.seg_id)) renderZh(row);
+  if (s.dup_of) markDup(s.seg_id);
+  if (marks.length && s.t_end <= marks[marks.length - 1].t) renderMarks();   // 辨識比按 ★ 晚完成的句子：★ 列重新排到它後面
+  if (flash) { row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1200); }
+  if (stick) box.scrollTop = box.scrollHeight;
+  $("seg-count").textContent = `${segs.size} 句`;
+}
+function markDup(id) {                                  // 麥克風錄到對方的聲音：淡化，不刪
+  const row = rows.get(id); if (!row || row.classList.contains("dup")) return;
+  row.classList.add("dup"); row.querySelector(".x").append(el("span", "tag", "重複"));
+}
+function addItem(it, flash) {
+  if (items.has(it.id) || !BLOCKS.includes(it.block)) return;
+  items.set(it.id, it);
+  const box = document.querySelector(`#b-${it.block} .scroll`), stick = nearBottom(box);
+  box.querySelector(".empty")?.remove();
+  const card = el("div", "item"); card.dataset.id = it.id;
+  const x = el("div", "x"), i = it.text.indexOf("：");
+  if (it.block === "tech" && i > 0 && i <= 30) {         // 名詞小卡存成「名詞：說明」，名詞加粗
+    x.append(el("b", null, it.text.slice(0, i)), "：" + it.text.slice(i + 1));
+  } else x.textContent = it.text;
+  card.append(x);
+  const m = el("div", "m");
+  m.append(el("span", null, mmss(it.source_t)));
+  if (it.kind === "glossary") m.append(el("span", "tag", "名詞表"));   // 事先寫好的說明，不是模型產生的
+  if (it.kind === "catchup") m.append(el("span", "tag", "斷網後補分析"));  // 時間是原本講到的時候，不是現在
+  if (it.kind === "recovered") m.append(el("span", "tag", "會後補分析"));
+  if (it.project_ref && /^畫面#\d+$/.test(it.project_ref)) {   // 出處是一張截圖：點了在下面的截圖區顯示那一張
+    const n = Number(it.project_ref.slice(3)), b2 = el("button", "shot", "畫面 #" + n);
+    b2.title = "看這一張截圖"; b2.onclick = () => showShot(n, true); m.append(b2);
+  } else if (it.project_ref) {                          // 對照了釘選檔案或專案片段：純文字顯示出處，不做成連結
+    const file = it.project_ref.replace(/:\d+-\d+$/, "");
+    const pinned = !meetingProject || meetingPins.some((p) => p.name === file);
+    const t = el("span", "tag", pinned ? "釘選檔案 " + file : "專案 " + it.project_ref); t.title = it.project_ref; m.append(t);
+  }
+  const b = el("button", "hide", "隱藏");
+  b.onclick = () => toggleHidden(it.id);
+  m.append(b); card.append(m); box.append(card);
+  markScreened(card, it);
+  if (flash) { card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 3000); }
+  if (stick) box.scrollTop = box.scrollHeight;
+  applyHidden(it.id); counts();
+}
+function applyHidden(id) {
+  const card = document.querySelector(`.item[data-id="${id}"]`); if (!card) return;
+  const h = hidden.has(id); card.classList.toggle("hidden", h); card.querySelector("button.hide").textContent = h ? "取消隱藏" : "隱藏";
+}
+async function toggleHidden(id) {
+  try { await api("/api/action", { kind: hidden.has(id) ? "unhide_item" : "hide_item", payload: { item_id: id }, meeting_id: meetingId }); }   // 別台裝置已經換了一場：伺服器回 409
+  catch (e) { showError("操作失敗：" + e.message); }
+}
+function counts() {
+  $("blocks").classList.toggle("noitems", items.size === 0);
+  const showHidden = $("showhidden").checked;
+  for (const b of BLOCKS) {
+    const all = [...items.values()].filter((i) => i.block === b), n = all.filter((i) => !hidden.has(i.id)).length;
+    document.querySelector(`#b-${b} h2 small`).textContent = `${n} 則`;
+    // 沒有看得到的條目：這一區縮到只剩標題和一行，位置讓給其他區
+    $("b-" + b).classList.toggle("none", n === 0 && (all.length === 0 || !showHidden));
+  }
+}
+// 重點彙整：每三分鐘一段、一段一兩句，依講到的時間排。點時間會捲到逐字稿的那一句。
+const recaps = new Map();
+function addRecap(r, flash) {
+  if (recaps.has(r.id)) return;
+  recaps.set(r.id, r);
+  const box = $("recap-list"), stick = nearBottom(box) || flash;
+  box.querySelector(".empty")?.remove();
+  const row = el("div", "recap"), when = el("button", null, `${mmss(r.t_start)}–${mmss(r.t_end)}`);
+  row.dataset.t = r.t_start;
+  when.title = "捲到逐字稿的這一段";
+  when.onclick = () => {
+    let id = r.source_seg;
+    if (id == null) for (const sg of segs.values()) if (sg.t_start >= r.t_start) { id = sg.seg_id; break; }
+    if (id != null) jumpTo(id);
+  };
+  row.append(when, el("span", null, r.text));
+  box.insertBefore(row, [...box.children].find((c) => Number(c.dataset.t) > r.t_start) || null);
+  if (flash) { row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 3000); }
+  if (stick) box.scrollTop = box.scrollHeight;
+  renderRecap();
+}
+function renderRecap() {
+  const sec = $("recap"), s = status || {}, closed = !pref("show-recap", true);
+  sec.classList.toggle("on", recaps.size > 0 || !!s.recap);   // 不連網的會議、沒有重點的舊會議不占位置
+  sec.classList.toggle("closed", closed);
+  $("recap-count").textContent = (recaps.size ? `${recaps.size} 則` : "") + (closed ? "（已收合，點一下展開）" : "");
+  const err = s.recap_error || "";
+  $("recap-note").textContent = (err.startsWith("offline:") ? "連不上，恢復後補上" : err ? "這一段沒整理成功，稍後重試" : "")
+    + (s.recap_given_up ? `　放棄 ${s.recap_given_up} 段` : "");
+  const box = $("recap-list");
+  if (!recaps.size && !box.querySelector(".empty"))
+    box.append(el("div", "empty", s.running ? "滿三分鐘後出現第一則" : "這場沒有重點"));
+}
+const questions = new Map();                            // 問題編號 → 卡片
+function jumpTo(segId) {                                // 點「依據」的時間：捲到那一句並閃一下
+  const row = rows.get(segId); if (!row) return;
+  row.scrollIntoView({ block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1500);
+}
+// 小程式版：bad_output 後面那一句是「模型有回覆、但回覆不能用」（格式不對、被截斷）嗎。不是的話那一句就是原因
+// （金鑰不被接受、內容太長、回報是 Claude 回答的……），要照實顯示，不能說成格式不對、也不叫人再試一次。
+const DESK_REPLY_BAD = /^(?:(?:會後摘要)?不是合法的 JSON|會後摘要的格式不對|會後摘要是空的|沒有回答$|模型的回覆不是約定的格式|模型的回覆太長被截斷|模型服務回覆的格式看不懂|模型沒有正常結束)/;
+const deskWhy = (st) => { const why = st.slice(st.indexOf(":") + 1).trim(); return DESK_REPLY_BAD.test(why) ? "" : why + (/[A-Za-z0-9]$/.test(why) ? "" : "。"); };
+function failText(st) {
+  if (DESK && st.startsWith("offline:")) return "沒有回答：" + st.slice(8).trim() + "。可以再問一次。";   // 後面那一句就是原因
+  if (DESK && st.startsWith("bad_output:") && deskWhy(st)) return "沒有回答：" + deskWhy(st);
+  if (st.startsWith("offline:")) return "沒有回答：連不上 Anthropic。網路恢復後可以再問一次。";
+  if (st.startsWith("bad_output:")) return "沒有回答：模型的回覆格式不對。可以再問一次。";
+  return "沒有回答：" + st.replace(/^error: /, "").slice(0, 120);
+}
+function showQuestion(q, flash) {
+  const box = $("qa-list"), stick = nearBottom(box) || flash;
+  let card = questions.get(q.id);
+  if (!card) { card = el("div", "qa"); questions.set(q.id, card); box.append(card); }
+  card.replaceChildren(el("div", "q", "問：" + q.text));
+  const m = el("div", "m");
+  m.append(el("span", null, mmss(q.t)));
+  if (q.status === "pending" && !(status && status.running)) card.append(el("div", "a bad", "沒有回答：會議結束前沒有回答完。"));
+  else if (q.status === "pending") card.append(el("div", "a wait", "回答中…"));
+  else if (q.status === "ok") {
+    card.append(el("div", "a", q.answer));
+    if (q.source_segs && q.source_segs.length) {
+      m.append("依據");
+      for (const id of q.source_segs) {
+        const s = segs.get(id), b = el("button", null, s ? mmss(s.t_start) : `#${id}`);
+        b.title = s ? s.text : ""; b.onclick = () => jumpTo(id); m.append(b);
+      }
+    }
+    if (q.cut_t != null) {   // 小程式版才有這一欄：模型一次讀得少，這一題只帶了後面一段逐字稿
+      const c = el("span", null, `只讀了 ${mmss(q.cut_t)} 之後的逐字稿`);
+      c.title = "會議比較長，模型一次讀不下整場：這一題只帶了最近的一段，更早的內容模型沒有看到"; m.append(c);
+    }
+  } else {
+    card.append(el("div", "a bad", failText(q.status)));
+    const again = el("button", null, "再問一次");
+    again.onclick = () => sendAsk(q.text);
+    m.append(again);
+  }
+  card.append(m);
+  if (flash) { card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 3000); }
+  if (stick) box.scrollTop = box.scrollHeight;
+  $("qa-count").textContent = questions.size ? `${questions.size} 則` : "";
+}
+function canAsk() { return !!(status && status.ask && status.running && !status.stopping); }
+function renderAsk() {
+  const on = canAsk(), input = $("ask");
+  input.disabled = !on; $("ask-btn").disabled = !on || !input.value.trim();
+  input.placeholder = DESK ? (on ? "問公司的模型，例如：他剛剛說的 sandbox 是什麼？" : "會議進行中、分析選「公司的模型」時可以提問")
+    : on ? "問 Claude，例如：他剛剛說的 sandbox 是什麼？"
+    : "會議進行中、分析選「Claude 分析＋翻譯」時可以提問";
+}
+async function sendAsk(text) {
+  text = (text || "").trim(); if (!text) return;
+  try { await api("/api/ask", { text, meeting_id: meetingId }); return true; }
+  catch (e) { showError("無法提問：" + e.message); return false; }
+}
+function chip(label, value, cls) { const c = el("span", "chip " + (cls || "")); c.append(label + " ", el("b", null, value)); return c; }
+function pausedText(s) {                                // 暫停列：手機收音的會議（收音裝置是 room）是手機停了麥克風
+  const at = mmss(s.paused_at || 0);
+  if (REMOTE && ownRoom())                              // 就是這支手機錄的：照收音列上的按鈕寫
+    return `已暫停（從 ${at} 起）：這段時間不錄音。按上面的「繼續收音」接著錄，按「結束」結束這場會議。`;
+  if (s.devices && s.devices.room != null)
+    return `手機已暫停收音（從 ${at} 起）：這段時間不會有逐字稿。按「繼續」請手機接著收音（手機可能要點一下「繼續收音」），按「停止」結束這場會議。`;
+  return `已暫停（從 ${at} 起）：麥克風和系統音訊都沒有在收，這段時間不會有逐字稿。按「繼續」接著開會，按「停止」結束這場會議。`;
+}
+function renderStatus() {
+  const box = $("status"); box.replaceChildren();
+  document.body.classList.toggle("running", !!(status && status.running));
+  box.append(chip("連線", connected ? "正常" : REMOTE ? (RWS.blocked ? "沒有權限" : "中斷，重連中") : (TOKEN ? "中斷，重連中" : "未連線"),
+    connected ? "ok" : "bad"));
+  remoteHealthChip(box);
+  fire("status");
+  if (!status) {
+    box.append(chip("會議", "尚未開始")); $("stop").disabled = true; $("pause").style.display = $("paused").style.display = "none";
+    if (DESK) deskChip(box); else                       // 小程式版：公司的模型服務有沒有設定好
+    if (!COMPANY) keyChip(box);   // 公司版這一版不連到 Claude：沒有金鑰這回事
+    jobChip(box); markVis(false);
+    renderAsk(); renderRecap(); syncScreen(); renderTerms(); return;
+  }
+  const s = status;
+  if (s.view) {                                         // 檢視已結束的會議：不連網、不跑任何東西
+    const sending = jobRunning() && job.meeting_id === meetingId;   // 這一場正在產生摘要：照實寫出送到哪裡
+    box.append(chip("會議", `#${meetingId} 已結束（檢視）`),
+      sending ? chip("資料去向", `會後摘要：逐字稿正在送到 ${jobWhere()}`, "warn")
+        : chip("資料去向", COMPANY || DESK ? "檢視已結束的會議，不會送出" : "檢視已結束的會議，不連網", "ok"),
+      chip("長度", mmss(s.duration)), chip("逐字稿", `${s.segments} 句`), chip("條目", `${s.items} 則`));
+    termsChip(box);
+    if (!DESK) {                                        // 公司的模型不算錢：小程式版沒有任何花費的格子
+    if (s.cost_meeting) box.append(chip("開會時的花費", "$" + s.cost_meeting.toFixed(4)));
+    if (s.cost_summary) box.append(chip("會後摘要", "$" + s.cost_summary.toFixed(4)));
+    if (s.cost_unknown) box.append(chip("花費無法計算", `${s.cost_unknown} 次`, "warn"));
+    }
+    if (DESK) deskChip(box); else
+    if (!COMPANY) keyChip(box);
+    jobChip(box); markVis(false);
+    $("stop").disabled = true; $("skip").style.display = $("pause").style.display = $("paused").style.display = "none";
+    $("warning").style.display = "none";
+    renderAsk(); renderRecap(); syncScreen(); renderTerms(); return;
+  }
+  const live = s.running && s.asr_lag != null && !s.stopping, paused = live && !!s.paused;   // 只有即時會議能暫停
+  const state = s.stopping ? `結束中，還有 ${s.asr_queue || 0} 句在辨識` : paused ? "已暫停" : s.running ? "進行中" : "已結束";
+  box.append(chip("會議", `#${meetingId} ${state}`, s.stopping || paused ? "warn" : s.running ? "ok" : ""));
+  const where = DESK ? deskWhere(s) : COMPANY ? "只送到公司的伺服器（在伺服器上辨識，不分析）"
+    : s.sends_data && s.screen_send && s.screen_state === "on" ? `逐字稿和畫面截圖會送到 ${destName(s.dest)}（${destAi(s.dest)} 分析與翻譯）`
+    : s.sends_data ? `逐字稿會送到 ${destName(s.dest)}（${destAi(s.dest)} 分析與翻譯）`
+    : s.llm === "none" ? "不連網（辨識在本機，不分析）" : "不連網（分析結果來自已存的紀錄）";
+  if (jobRunning() && job.meeting_id === meetingId && !s.running)   // 剛結束的這一場正在產生會後摘要：照實寫出送到哪裡
+    box.append(chip("資料去向", `會後摘要：逐字稿正在送到 ${jobWhere()}`, "warn"));
+  else box.append(chip("資料去向", where, DESK || s.sends_data ? "warn" : "ok"));   // 小程式版：語音一定會離開這台電腦
+  box.append(chip("會議時間", mmss(s.meeting_t)));
+  if (s.asr_lag != null && s.running) {                 // 只有即時會議才有
+    const lag = s.asr_lag;
+    if (paused && lag <= 3) box.append(chip("辨識", "已暫停，沒有在收音", "warn"));
+    else box.append(chip("辨識", lag > 3 ? `落後 ${Math.round(lag)} 秒` : "即時", lag > 30 ? "bad" : lag > 3 ? "warn" : "ok"));
+  }
+  roomChips(box, s);
+  if (s.asr_filtered) box.append(chip("濾掉的幻聽", `${s.asr_filtered} 句`));
+  if (s.asr_error) box.append(chip("辨識錯誤", s.asr_error, "bad"));
+  if (s.translate && s.translate !== "recorded") {      // 翻譯在自己的執行緒，失敗或落後要照實顯示
+    if (DESK && s.tr_error) deskTrChip(box, s); else
+    if (s.tr_error && s.tr_error.startsWith("offline:")) box.append(chip("翻譯", `連不上，恢復後補翻（${s.tr_pending || 0} 句）`, "bad"));
+    else if (s.tr_error) box.append(chip("翻譯", "失敗，稍後重試：" + s.tr_error.slice(0, 60), "bad"));
+    else if ((s.tr_pending || 0) > 3) box.append(chip("翻譯", `還有 ${s.tr_pending} 句待翻`, "warn"));
+    else box.append(chip("翻譯", s.running ? "即時" : `${s.tr_done || 0} 句`, "ok"));
+    if (s.tr_given_up) box.append(chip("翻譯放棄", `${s.tr_given_up} 句`, "warn"));
+  }
+  box.append(chip("逐字稿", `${s.segments} 句`));
+  termsChip(box);
+  if (s.llm !== "none") {                              // 不分析的會議只有名詞表
+    if (s.last_round_t == null) box.append(chip("上次分析", "還沒有"));
+    else box.append(chip("上次分析", `${mmss(s.last_round_t)} ${s.last_round_ok ? "成功" : "失敗"}`, s.last_round_ok ? "ok" : "bad"));
+    if (DESK) deskAnalysisChip(box, s); else
+    if (s.catching_up) box.append(chip("分析", "斷網後補分析中", "warn"));
+    else if (s.offline) box.append(chip("分析", `連不上，逐字稿照常；${s.unanalyzed || 0} 句等恢復後補分析`, "bad"));
+    else if (s.consecutive_failures >= 3) box.append(chip("分析", `連續失敗 ${s.consecutive_failures} 次`, "bad"));
+    if (s.gave_up_segments) box.append(chip("放棄分析", `${s.gave_up_segments} 句`, "warn"));
+  }
+  if (meetingPins.length) {                             // 這場會議每輪都帶著的檔案
+    const tok = meetingPins.reduce((a, p) => a + p.tokens, 0);
+    const c = chip("釘選檔案", `${meetingPins.length} 份，約 ${tok.toLocaleString()} tokens`);
+    c.title = meetingPins.map((p) => `${p.name}（約 ${p.tokens.toLocaleString()} tokens）`
+      + (p.redacted.length ? `：第 ${p.redacted.join("、")} 行疑似含金鑰，沒有送出` : "")).join("\n");
+    box.append(c);
+  }
+  if (meetingProject) {                                 // 這場會議對照的專案資料夾
+    const c = chip("專案資料夾", `${meetingProject.name}：${meetingProject.files} 個檔案`);
+    c.title = meetingProject.root + "\n每輪固定帶 README 和專案大綱，另外帶搜到的片段；送出了哪些見下面的「專案搜尋」。"; box.append(c);
+  }
+  screenChips(box, s);
+  box.append(chip("條目", `${s.items} 則`));
+  if (!DESK)                                            // 公司的模型不算錢：沒有花費、快取的格子
+  if (s.llm !== "none") box.append(chip(s.sends_data ? "本場花費" : "原始花費（重播不計費）", "$" + s.cost_usd.toFixed(4)));
+  const KINDS = { analysis: "分析", dedup: "重複檢查", translate: "翻譯", ask: "提問", recap: "重點彙整" }, n = (x) => x.toLocaleString();
+  // 帶截圖的輪次：圖片放在快取點之後，每輪都是一般輸入的價錢（快取命中率會比沒有截圖時低）
+  const sum = (u) => u ? u.input + u.cache_write + u.cache_read : 0;
+  const all = Object.keys(KINDS).map((k) => [k, s.usage && s.usage[k]]).filter(([, u]) => sum(u) > 0);
+  const tot = all.reduce((a, [, u]) => a + sum(u), 0), read = all.reduce((a, [, u]) => a + u.cache_read, 0);
+  if (!DESK)
+  if (s.llm !== "none" && tot > 0) {                   // 每種呼叫的系統提示都設了快取點
+    const hit = Math.round(100 * read / tot), saved = s.cache_saved_usd || 0;
+    const c = chip("快取", `命中 ${hit}%，${saved >= 0 ? "省" : "多花"} $${Math.abs(saved).toFixed(4)}`, hit > 0 ? "ok" : "warn");
+    c.title = `送出的輸入共 ${n(tot)} tokens，${n(read)} 從快取讀：\n`
+      + all.map(([k, u]) => `${KINDS[k]}：從快取讀 ${n(u.cache_read)}、寫進快取 ${n(u.cache_write)}、沒用快取 ${n(u.input)}`).join("\n")
+      + "\n省下的錢＝讀快取比一般輸入便宜的部分，扣掉寫快取多付的部分。";
+    box.append(c);
+  }
+  if (DESK) { if (!s.running) deskChip(box); } else
+  if (!s.running && !COMPANY) keyChip(box);
+  jobChip(box); markVis(live && !paused);
+  $("stop").disabled = !s.running || !!s.stopping;
+  $("skip").style.display = s.running && !s.stopping && s.asr_skip_offer ? "" : "none";
+  const pb = $("pause"), bar = $("paused");
+  const own = ownRoom(), pz = own ? REC_WAIT.has(recState.state) : paused;   // 這支手機錄的：照手機自己的狀態（電腦晚一點才知道）
+  pb.style.display = live ? "" : "none";
+  pb.textContent = pz ? (own ? "繼續收音" : "繼續") : "暫停";
+  pb.classList.toggle("primary", pz);
+  pb.title = COMPANY ? CO_PAUSE_TIP : s.devices && s.devices.room != null ? ROOM_PAUSE_TIP : PC_PAUSE_TIP;   // 手機收音的會議：暫停的是手機，不是麥克風和系統音訊
+  bar.textContent = paused ? (COMPANY ? companyPausedText(s) : pausedText(s)) : "";   // pausedText 寫的是手機、電腦：公司版另外寫
+  bar.style.display = paused ? "block" : "none";
+  const w = $("warning"); w.textContent = s.running && s.warning ? s.warning : ""; w.style.display = w.textContent ? "block" : "none";
+  renderAsk(); renderRecap(); syncScreen(); renderTerms();
+}
+// 專案搜尋：每一輪（和每次提問）的查詢詞、送出的片段，以及這場送出過哪些檔案。
+function renderSearches() {
+  const box = $("searches"); box.replaceChildren(); box.style.display = meetingProject ? "block" : "none";
+  if (!meetingProject) return;
+  const files = new Map();
+  for (const x of searches) for (const r of x.refs) { const f = r.replace(/:\d+-\d+$/, ""); files.set(f, (files.get(f) || 0) + 1); }
+  const d = el("details"); d.open = !!renderSearches.open; d.ontoggle = () => { renderSearches.open = d.open; };
+  d.append(el("summary", null, `專案搜尋：${searches.length} 次，送出過 ${files.size} 個檔案的片段`));
+  const list = el("div", "list");
+  if (files.size) list.append(el("div", "n", "送出過的檔案：" + [...files].sort((a, b) => b[1] - a[1]).map(([f, c]) => `${f}（${c} 段次）`).join("、")));
+  for (const x of searches) {
+    const q = x.queries || {}, row = el("div", "s");
+    const terms = x.kind === "ask" ? [["問題", q.question], ["最近的逐字稿", q.recent]] : [["逐字稿", q.direct], ["模型想查", q.lookups]];
+    let text = terms.filter(([, v]) => v && v.length).map(([k, v]) => `${k}：${v.join("、")}`).join("；") || "沒有可以搜的詞";
+    if (q.zero_hit && q.zero_hit.length) text += `（${q.zero_hit.join("、")} 沒搜到）`;
+    const cell = el("span", null, (x.kind === "ask" ? "［提問］" : "") + text + " → ");
+    cell.append(el("code", null, x.refs.length ? x.refs.join("　") : "沒有送出片段"));
+    row.append(el("span", "n", mmss(x.t)), cell); list.append(row);
+  }
+  d.append(list); box.append(d);
+}
+let noticeTimer = 0;
+function notice(msg) {
+  const n = $("notice"); n.textContent = msg || ""; n.style.display = msg ? "block" : "none";
+  if (!REMOTE) return;   // 手機：提醒擠在收音列下面、每個分頁都看得到，10 秒後自己收掉
+  clearTimeout(noticeTimer);
+  if (msg) noticeTimer = setTimeout(() => { if (n.textContent === msg) notice(""); }, 10000);
+}
+function reset(snap) {
+  segs.clear(); items.clear(); rows.clear(); rowSegs.clear(); trs.clear(); for (const k in lastOf) delete lastOf[k];
+  for (const [id, text] of Object.entries(snap.translations || {})) trs.set(Number(id), text);
+  hidden = new Set(snap.hidden || []); meetingId = snap.meeting_id; status = snap.status; meetingPins = snap.pins || [];
+  statusAt = performance.now(); remoteInfo = snap.remote || remoteInfo; applyRemote();
+  meetingProject = snap.project || null; searches = snap.searches || []; renderSearches();
+  $("transcript").replaceChildren(); $("seg-count").textContent = "";
+  for (const b of BLOCKS) document.querySelector(`#b-${b} .scroll`).replaceChildren(el("div", "empty", "還沒有條目"));
+  for (const s of snap.segments) addSeg(s, false);
+  uses = snap.screen_uses || [];
+  for (const it of snap.items) addItem(it, false);
+  questions.clear(); $("qa-list").replaceChildren(); $("qa-count").textContent = "";
+  for (const q of snap.questions || []) showQuestion(q, false);
+  recaps.clear(); $("recap-list").replaceChildren();
+  for (const r of snap.recaps || []) addRecap(r, false);
+  shots = snap.screens || []; uses = snap.screen_uses || []; viewing = null; dropShot(); renderScreens();
+  document.querySelectorAll(".item").forEach((c) => markScreened(c, items.get(Number(c.dataset.id))));
+  marks = snap.marks || []; summary = snap.summary || null; after = snap.after || null; viewMode = !!snap.view;
+  job = snap.summary_job || null; jobAt = performance.now(); keyInfo = snap.key || keyInfo; meetMeta = snap.meta || {};
+  document.body.classList.toggle("view", viewMode);
+  if (sumDlg.open && (!after || sumDlg.mid !== after.meeting_id)) closeSumDlg();
+  if (viewMode && [...$("source").options].some((o) => Number(o.value) === meetingId)) $("source").value = String(meetingId);
+  $("copy-box").style.display = "none";
+  renderMarks(); renderSummary(); renderAfter();
+  $("transcript").scrollTop = $("transcript").scrollHeight;
+  showError(snap.error); counts(); renderStatus();
+}
+async function refresh() {                              // 重新取完整畫面（會議結束、檢視中的摘要完成），逐字稿的捲動位置不變
+  const box = $("transcript"), top = box.scrollTop, end = nearBottom(box);
+  try { const snap = await api("/api/snapshot"); reset(snap); if (!end) box.scrollTop = top; } catch (e) { /* 下次重連時會再收到 */ }
+}
+function resetKeep(snap) {   // 遠端常重連（12 秒沒訊息、回到前景、換網路）：同一場、使用者往上看到一半時不捲回最下面
+  const box = $("transcript"), top = box.scrollTop, end = nearBottom(box), same = snap.meeting_id === meetingId;
+  reset(snap);
+  if (same && !end) box.scrollTop = top;
+}
+function onMessage(msg) {
+  if (msg.type === "snapshot") { if (REMOTE || COMPANY) resetKeep(msg); else reset(msg); }   // 公司版也會自己重連：往上看到一半時不捲回最下面
+  else if (msg.type === "segment") addSeg(msg.segment, true);
+  else if (msg.type === "items") msg.items.forEach((it) => addItem(it, true));
+  else if (msg.type === "translations") for (const [id, text] of Object.entries(msg.items)) setZh(Number(id), text);
+  else if (msg.type === "status") { status = msg.status; statusAt = performance.now(); renderStatus(); }
+  else if (msg.type === "question" || msg.type === "answer") showQuestion(msg.question, true);
+  else if (msg.type === "search") {                     // 組完整畫面時推送的可能已經在畫面裡：有編號的只加一次（舊版伺服器沒有編號）
+    if (!msg.search.id || !searches.some((x) => x.id === msg.search.id)) searches.push(msg.search);
+    renderSearches();
+  }
+  else if (msg.type === "recaps") msg.recaps.forEach((r) => addRecap(r, true));
+  // 連上時組完整畫面的那段時間推送的，畫面裡可能已經有了：依編號只加一次
+  else if (msg.type === "screen") { if (!shots.some((x) => x.id === msg.screen.id)) shots.push(msg.screen); renderScreens(); }
+  else if (msg.type === "screens_sent") {
+    if (!uses.some((x) => x.call_id === msg.use.call_id)) uses.push(msg.use);
+    renderScreens();
+    document.querySelectorAll(".item").forEach((c) => markScreened(c, items.get(Number(c.dataset.id))));
+  }
+  else if (msg.type === "error") showError(msg.message);
+  else if (msg.type === "dup") { const s = segs.get(msg.seg_id); if (s) s.dup_of = msg.dup_of; markDup(msg.seg_id); }
+  else if (msg.type === "warning") { if (status) { status.warning = msg.message; renderStatus(); } }
+  else if (msg.type === "notice") notice(msg.message);
+  else if (msg.type === "room_cmd") { if (rec) rec.handleCommand(msg); }   // 電腦或平板按的暫停、繼續、停止：交給這支手機的收音程式
+  else if (msg.type === "remote") { remoteInfo = msg.remote; applyRemote(); renderStatus(); }
+  else if (msg.type === "unfinished") loadUnfinished();
+  else if (msg.type === "marks") { if (msg.meeting_id === meetingId) { marks = msg.marks; renderMarks(); } }
+  else if (msg.type === "summary") {
+    if (msg.meeting_id === meetingId) { summary = msg.summary; renderSummary(); renderAfter(); if (viewMode) refresh(); }
+    if (msg.replay && msg.replay.mismatch && msg.meeting_id === meetingId)   // 重播的最後：來源的摘要沒有沿用，照實說
+      notice(`來源有 ${msg.replay.mismatch} 份會後摘要，但重播的內容和當時不同，沒有沿用（不會重新呼叫 Claude）`);
+    else if (msg.summary && msg.summary.data)   // 正在看的這一場：摘要已經出現在右欄，不用再多一行提示
+      notice(msg.meeting_id === meetingId ? "" : `第 ${msg.meeting_id} 場的會後摘要已完成，開啟那一場就能看到`);
+    loadMeetings().catch(() => {});
+  }
+  else if (msg.type === "summary_job") {
+    job = msg.job; jobAt = performance.now(); renderAfter(); renderStatus(); renderSumDlg();
+    if (job && job.state === "failed" && job.meeting_id !== meetingId)
+      notice(`第 ${job.meeting_id} 場的會後摘要沒有產生成功：` + sumFailText(job.message));
+  }
+  else if (msg.type === "after") {
+    if (msg.meeting_id === meetingId) refresh();
+    loadMeetings().catch(() => {}); loadUnfinished().catch(() => {});
+  }
+  else if (msg.type === "action") {
+    if (msg.meeting_id != null && msg.meeting_id !== meetingId) return;   // 別場的條目（編號每場各自從 1 開始）
+    const id = msg.payload.item_id;
+    if (msg.kind === "hide_item") hidden.add(id); else hidden.delete(id);
+    applyHidden(id); counts();
+  }
+}
+function connect() {
+  if (REMOTE) { connectRemote(0); return; }   // 遠端：https 用 wss://、關閉碼各自處理、12 秒沒訊息就重連
+  if (COMPANY) { connectCompany(0); return; }   // 公司版：收到第一則訊息才算連上、太久沒訊息就重連、通道斷了一直重試
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { ws.send(TOKEN); connected = true; renderStatus(); };
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onclose = () => { connected = false; renderStatus(); setTimeout(connect, 1500); };  // 重連後會重新收到完整畫面
+}
+async function loadMeetings() {
+  const list = await api("/api/meetings"), sel = $("source"), keep = sel.value;
+  sel.replaceChildren();
+  for (const m of list.filter((x) => x.origin === "import").concat(list.filter((x) => x.origin !== "import").reverse())) {
+    const d = m.started_at || m.created_at ? new Date(m.started_at || m.created_at) : null;
+    const name = m.mode === "replay" && m.replay_of ? `${m.source_title || m.title.replace(/^重播：/, "")}（重播 #${m.replay_of}）`
+      : `${m.title || "（沒有標題）"}${m.origin === "import" ? "（匯入）" : ""}`;
+    const o = el("option", null, [`#${m.id} ${name}`, d ? d.toLocaleString("zh-TW", WHEN) : "",
+      m.duration ? `${Math.max(1, Math.round(m.duration / 60))} 分` : `${m.segments} 句`, m.has_summary ? "已摘要" : "",
+      m.audio_mb ? `錄音 ${m.audio_mb} MB` : ""].filter(Boolean).join("　"));
+    o.value = m.id; sel.append(o);
+  }
+  if (keep) sel.value = keep;
+  $("start").disabled = $("open").disabled = list.length === 0;
+}
+// 沒有正常結束、或還有錄音沒辨識的會議：收成一行，有錄音待補時才自動展開（使用者自己展開或收合過就照他的）。
+let unfinishedOpen = null;
+const secText = (sec) => sec < 60 ? `${sec} 秒` : `${Math.round(sec / 60)} 分鐘`;
+async function loadUnfinished() {
+  const list = await api("/api/unfinished"), box = $("unfinished");
+  box.replaceChildren(); box.classList.toggle("on", list.length > 0);
+  if (!list.length) return;
+  const blank = (m) => !m.segments && !m.todo_chunks && !m.audio_mb;        // 開始後什麼都沒錄到
+  const todo = list.filter((m) => m.todo_chunks > 0), blanks = list.filter((m) => blank(m) && !m.ended);
+  const others = list.length - todo.length;
+  const dflt = todo.length > 0, d = el("details"); d.open = unfinishedOpen ?? dflt;
+  // 上一行設 open 也會觸發一次：和目前該有的狀態一樣就不是使用者按的（和 renderScreens 一樣的做法）
+  d.ontoggle = () => { if (d.open !== (unfinishedOpen ?? dflt)) unfinishedOpen = d.open; };
+  d.append(el("summary", null, todo.length
+    ? `有 ${todo.length} 場會議還有約 ${secText(todo.reduce((a, m) => a + m.todo_sec, 0))}的錄音沒辨識，可以補做辨識`
+      + (others ? `；另有 ${others} 場沒有正常結束` : "")
+    : `有 ${list.length} 場會議沒有正常結束（沒有要補辨識的錄音）`));
+  const rows = el("div", "rows");
+  for (const m of list) {
+    const row = el("div");
+    const when = m.started_at ? new Date(m.started_at).toLocaleString("zh-TW", WHEN) : "";
+    const what = blank(m) ? "沒有逐字稿，也沒有錄音"
+      : m.todo_chunks ? `已有 ${m.segments} 句，約 ${secText(m.todo_sec)}的錄音待補，音檔 ${m.audio_mb} MB`
+      : `已有 ${m.segments} 句，錄音都辨識過了，只是沒有記下結束時間`;
+    row.append(`#${m.id} ${m.title || "（沒有標題）"}　${when}　`, el("span", "n", what));
+    if (m.reason) row.append(el("span", "why", m.reason));   // 例如手機在會議結束之後補傳了錄音
+    if (!blank(m)) {
+      const r = el("button", null, m.todo_chunks ? "補做辨識" : "標記為已結束");
+      if (!m.todo_chunks) r.title = "不用辨識，只記下結束時間：之後不再列在這裡，逐字稿留著，可以開啟、產生摘要";
+      if (DESK && m.todo_chunks) r.title = `錄音會送到公司的模型服務（${DESK_INFO.host}）重新辨識`;
+      r.onclick = async () => {
+        try { await api("/api/recover", { meeting_id: m.id }); row.remove(); }
+        catch (e) { showError((m.todo_chunks ? "無法補做：" : "無法標記：") + e.message); }
+      };
+      row.append(r);
+    }
+    if (!m.ended) {
+      const del = el("button", null, "刪除");
+      del.onclick = async () => {
+        if (!confirm(`刪除第 ${m.id} 場會議的逐字稿和錄音？刪除後無法復原。`)) return;
+        try { await api("/api/discard", { meeting_id: m.id }); await loadUnfinished(); await loadMeetings(); } catch (e) { showError("無法刪除：" + e.message); }
+      };
+      row.append(del);
+    }
+    rows.append(row);
+  }
+  if (blanks.length > 1) {                              // 好幾場空的：一次刪掉
+    const all = el("button", null, `刪除這 ${blanks.length} 場空的會議`);
+    all.onclick = async () => {
+      const ids = blanks.map((m) => m.id);
+      if (!confirm(`刪除第 ${ids.join("、")} 場會議？這幾場沒有逐字稿也沒有錄音。刪除後無法復原。`)) return;
+      all.disabled = true;
+      try { for (const id of ids) await api("/api/discard", { meeting_id: id }); }
+      catch (e) { showError("無法刪除：" + e.message); }
+      await loadUnfinished(); await loadMeetings();
+    };
+    const line = el("div"); line.append(all); rows.append(line);
+  }
+  d.append(rows); box.append(d);
+}
+// 釘選檔案：開會前在瀏覽器選檔，後端轉成文字、換掉疑似金鑰的行，列出要送出的全文給使用者看過再勾選。
+const PIN_MAX = 40000;
+let pinFiles = [];                                      // {name, data, info, error, on}
+const readB64 = (f) => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).slice(String(r.result).indexOf(",") + 1));
+  r.onerror = () => fail(r.error); r.readAsDataURL(f);
+});
+const pinTotal = () => pinFiles.filter((p) => p.on && p.info).reduce((a, p) => a + p.info.tokens, 0);
+function renderPins() {
+  const box = $("pins"), none = $("analysis").value !== "claude";
+  $("pin-btn").disabled = none;
+  $("pin-btn").title = none ? "不連網時用不到釘選檔案" : "開會前選幾份文件（例如自己專案的說明、規格），每一輪分析和每次提問都會整份帶著";
+  box.replaceChildren(); box.style.display = pinFiles.length && !none ? "block" : "none";   // 不連網時不會送出，先收起來
+  if (!pinFiles.length || none) return;
+  const head = el("div", "pin"), total = pinTotal();
+  head.append(el("b", null, "釘選檔案"), el("span", "n", "每一輪分析和每次提問都會整份送到 Anthropic；會議開始後不能更換。"),
+    el("span", total > PIN_MAX ? "over" : "", `勾選的共約 ${total.toLocaleString()} tokens（上限 ${PIN_MAX.toLocaleString()}）`));
+  const clear = el("button", null, "全部清除"); clear.onclick = () => { pinFiles = []; renderPins(); };
+  head.append(clear); box.append(head);
+  pinFiles.forEach((p, i) => {
+    const row = el("div", "pin");
+    if (p.error) { row.append(el("span", null, p.name), el("span", "bad", p.error)); }
+    else if (!p.info) row.append(el("span", null, p.name), el("span", "n", "讀取中…"));
+    else {
+      const lab = el("label"), box2 = el("input"); box2.type = "checkbox"; box2.checked = p.on;
+      box2.onchange = () => { p.on = box2.checked; renderPins.ok = false; renderPins(); };
+      lab.append(box2, p.name); row.append(lab, el("span", "n", `約 ${p.info.tokens.toLocaleString()} tokens・${p.info.lines} 行`));
+      if (p.info.redacted.length) row.append(el("span", "redacted", `第 ${p.info.redacted.join("、")} 行疑似含金鑰或密碼，已換成說明文字、不會送出`));
+    }
+    const rm = el("button", null, "移除"); rm.onclick = () => { pinFiles.splice(i, 1); renderPins.ok = false; renderPins(); }; row.append(rm);
+    if (p.info) { const d = el("details"); d.append(el("summary", null, "看會送出的內容"), el("pre", null, p.info.text)); row.append(d); }
+    box.append(row);
+  });
+  const ok = el("label", "consent"), cb = el("input"); cb.type = "checkbox"; cb.id = "pin-ok"; cb.checked = !!renderPins.ok;
+  cb.onchange = () => { renderPins.ok = cb.checked; };
+  ok.append(cb, "我看過了，同意勾選的檔案在這場會議中送到 Anthropic");
+  box.append(ok);
+}
+// 專案資料夾：輸入路徑 → 後端在本機建立索引 → 看過每輪必送的內容、排除與換掉的項目，勾選同意才能開始。
+const proj = { open: false, path: "", summary: null, ok: false, busy: false, error: "", known: [] };
+try { proj.path = localStorage.getItem("project-path") || ""; } catch (e) { /* 沒有記住的路徑 */ }
+const PROJ_TIP = "指定自己專案的資料夾：程式在本機建立索引，會議中每一輪只把和當下話題有關的片段送出，條目就能對照你的程式和文件";
+async function checkProj() {
+  if (proj.busy || !proj.path.trim()) return;
+  proj.busy = true; proj.error = ""; proj.summary = null; proj.ok = false; renderProj();
+  try {
+    proj.summary = await api("/api/project/check", { path: proj.path }); proj.path = proj.summary.root;
+    try { localStorage.setItem("project-path", proj.path); } catch (e) { /* 存不了就算了 */ }
+  } catch (e) { proj.error = "無法使用這個資料夾：" + e.message; }
+  proj.busy = false; notice(""); renderProj();
+}
+async function loadKnown() { try { proj.known = await api("/api/projects"); } catch (e) { proj.known = []; } renderProj(); }
+function renderProj() {
+  const box = $("proj"), none = $("analysis").value !== "claude", n = (x) => x.toLocaleString();
+  $("proj-btn").disabled = none; $("proj-btn").title = none ? "不連網時用不到專案資料夾" : PROJ_TIP;
+  box.replaceChildren(); box.style.display = proj.open && !none ? "block" : "none";
+  if (!proj.open || none) return;
+  const head = el("div", "line"), input = el("input"), go = el("button", null, proj.busy ? "檢查中…" : "檢查");
+  input.type = "text"; input.value = proj.path; input.disabled = proj.busy;
+  input.placeholder = "專案資料夾的完整路徑，例如 D:\\work\\my-project（可以從檔案總管的網址列複製）";
+  const detail = el("div");
+  input.oninput = () => { proj.path = input.value; proj.summary = null; proj.ok = false; detail.replaceChildren(); };   // 改了路徑要重新檢查
+  input.onkeydown = (e) => { if (e.key === "Enter") checkProj(); };
+  go.disabled = proj.busy; go.onclick = checkProj;
+  const off = el("button", null, "不用專案資料夾");
+  off.onclick = () => { proj.open = false; proj.summary = null; proj.ok = false; proj.error = ""; renderProj(); };
+  head.append(el("b", null, "專案資料夾"), input, go, off); box.append(head);
+  box.append(el("div", "n", "索引建在這台電腦上；會議中只有 README、專案大綱和被搜到的片段會送到 Anthropic，不是整個資料夾。會議開始後不能更換。"));
+  if (proj.error) box.append(el("div", "bad", proj.error));
+  box.append(detail);
+  const s = proj.summary;
+  if (!s) {                                             // 還沒檢查：列出建過索引的資料夾
+    for (const k of proj.known) {
+      const row = el("div", "line"), when = k.updated_at ? new Date(k.updated_at).toLocaleDateString("zh-TW") : "";
+      row.append(el("span", null, k.name), el("span", "n", `${k.root}　${k.files} 個檔案・索引 ${k.size_mb} MB・${when} 更新`
+        + (k.meetings.length ? `・用在第 ${k.meetings.join("、")} 場` : "")));
+      const use = el("button", null, "用這個"); use.disabled = proj.busy; use.onclick = () => { proj.path = k.root; checkProj(); };
+      const del = el("button", null, "刪除索引"); del.disabled = k.in_use;
+      del.onclick = async () => {
+        const kept = k.meetings.length ? `\n第 ${k.meetings.join("、")} 場會議的資料庫裡還存著當時送出的片段，不會跟著刪。` : "";
+        if (!confirm(`刪除「${k.name}」的索引？原本的資料夾不會動，之後要用再重新檢查就會重建。${kept}`)) return;
+        try { await api("/api/project/delete", { id: k.id }); } catch (e) { showError("無法刪除索引：" + e.message); }
+        loadKnown();
+      };
+      row.append(use, del); detail.append(row);
+    }
+    return;
+  }
+  const exts = Object.entries(s.by_ext).map(([k, v]) => `${k} ${v} 個`).join("、");
+  detail.append(el("div", "line", `真實路徑：${s.root}`));
+  detail.append(el("div", "line", `會索引 ${n(s.files)} 個檔案（${exts}），切成 ${n(s.chunks)} 段，共約 ${n(s.tokens)} tokens。`));
+  const fixed = (s.readme ? `${s.readme.name}（約 ${n(s.readme.tokens)} tokens${s.readme.truncated ? "，太長只取前段" : ""}）＋` : "")
+    + `專案大綱（約 ${n(s.outline_tokens)} tokens${s.outline_truncated ? "，太長已經縮短" : ""}）`;
+  const d1 = el("details");
+  d1.append(el("summary", null, `每一輪都會送出：${fixed}。點開看全文`),
+    el("pre", null, (s.readme ? `【${s.readme.ref}】\n${s.readme.text}\n\n` : "") + "【專案大綱：檔案與其中的標題、函式名稱】\n" + s.outline));
+  detail.append(d1);
+  detail.append(el("div", "n", "另外，每一輪分析和每次提問會送出搜到的片段（每次最多約 4,000 tokens）。片段由程式和模型在會議中挑選，事前無法預知；"
+    + "會議中和會後都可以在狀態列下面的「專案搜尋」看到每一次送出了哪些檔案的哪幾行。"));
+  for (const r of s.redacted) detail.append(el("div", "redacted", `${r.rel} 第 ${r.lines.join("、")} 行疑似含金鑰或密碼，已換成說明文字、不會送出`));
+  const ex = s.excluded || {}, lines = [];
+  const kinds = [["dirs", "沒有進去看的資料夾（隱藏的、相依套件、虛擬環境）"], ["names", "檔名像是放金鑰或密碼的設定檔"], ["big", "太大的檔案（超過 500 KB）"],
+    ["links", "符號連結"], ["cloud", "雲端硬碟還沒下載的檔案"], ["unreadable", "讀不出來的檔案"]];
+  let total = 0;
+  for (const [k, label] of kinds) {
+    const e = ex[k]; if (!e || !e.n) continue;
+    total += e.n;
+    lines.push(`${label}（${e.n}）：`, ...e.list.map((x) => "  " + (typeof x === "string" ? x : `${x.rel}：${x.why}`)));
+    if (e.n > e.list.length) lines.push(`  …還有 ${e.n - e.list.length} 項`);
+  }
+  const other = Object.entries(ex.ext || {}).sort((a, b) => b[1] - a[1]);
+  if (other.length) { total += other.reduce((a, [, v]) => a + v, 0); lines.push("不在白名單裡的檔案類型（圖片、資料檔、執行檔等）：" + other.map(([k, v]) => `${k} ${v} 個`).join("、")); }
+  if (total) { const d2 = el("details"); d2.append(el("summary", null, `沒有索引的項目：${n(total)} 項。點開看清單`), el("pre", null, lines.join("\n"))); detail.append(d2); }
+  const ok = el("label", "consent"), cb = el("input"); cb.type = "checkbox"; cb.id = "proj-ok"; cb.checked = proj.ok;
+  cb.onchange = () => { proj.ok = cb.checked; };
+  ok.append(cb, "我看過了，同意這個資料夾的 README、大綱和被搜到的片段在這場會議中送到 Anthropic");
+  detail.append(ok);
+}
+// 畫面擷取：選一個視窗 → 裁切 → 預覽（只在記憶體）→ 勾選同意 → 開始。會議中隨時可以停止或換視窗。
+// 截圖用帶通行碼的 fetch 取回，轉成 blob 再顯示（網頁不能直接用網址載入圖片）。
+let shots = [], uses = [], viewing = null;              // 這場的截圖與中斷記號、每一輪帶了哪幾張、正在看的那一張
+const scr = { open: false, windows: [], busy: false, preview: null, url: "", okSend: null, wasLive: false, pvSeq: 0 };
+const OFF_WHY = { pause: "暫停", nopanel: "面板沒有開著", stop: "停止擷取", switch: "換了視窗", end: "會議結束", lost: "抓不到畫面",
+  gone: "視窗關掉了", cap: "張數到上限" };
+async function imgUrl(path) {
+  const r = await fetch(path, { headers: { "X-Token": TOKEN } });
+  if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (e) { /* 沒有說明 */ } throw new Error(d || `HTTP ${r.status}`); }
+  return URL.createObjectURL(await r.blob());
+}
+const capturing = () => !!(status && ["on", "paused", "error"].includes(status.screen_state));
+const liveNow = () => !!(status && status.running && status.asr_lag != null && !status.stopping);
+function sendsScreens() { return status && liveNow() ? !!status.screen_send : $("analysis").value === "claude" && $("screen-send").checked; }
+function screenChips(box, s) {
+  if (!s.screen_state || s.screen_state === "off") return;
+  const n = s.screen_shots || 0, name = s.screen || "視窗";
+  if (s.screen_state === "on") box.append(chip("畫面", `擷取中：${name}，${n} 張${s.screen_send ? "" : "（只存在本機）"}`, "ok"));
+  else if (s.screen_state === "paused") box.append(chip("畫面", `停住：${s.screen_hold || "暫停中"}`, "warn"));
+  else if (s.screen_state === "error") box.append(chip("畫面", `${s.screen_error}（${n} 張）`, "bad"));
+  else box.append(chip("畫面", s.screen_error ? `已停止：${s.screen_error}` : `已停止（${n} 張）`, s.screen_error ? "bad" : ""));
+  if (s.screen_note && s.screen_state === "on") box.append(chip("畫面提醒", s.screen_note, "warn"));
+  if (s.screen_rejected) box.append(chip("截圖", `${s.screen_rejected} 張被模型拒收，之後不再送出`, "warn"));
+}
+function dropPreview() {
+  scr.pvSeq++;                                          // 還在路上的預覽回來時也不要了
+  if (scr.url) URL.revokeObjectURL(scr.url);
+  if (scr.preview) api("/api/screen/preview/drop", { preview_id: scr.preview.preview_id }).catch(() => {});   // 伺服器記憶體裡的那一張也不要了
+  scr.preview = null; scr.url = ""; $("scr-ok").checked = false; scr.okSend = null; $("scr-pv").replaceChildren();
+}
+function syncScreen() {                                 // 只更新按鈕和文字，不重畫輸入框（狀態每秒都可能推送）
+  const none = $("analysis").value !== "claude", live = liveNow(), cap = capturing(), send = sendsScreens();
+  if (scr.wasLive && !live && scr.preview) dropPreview();   // 會議結束：這場的預覽不能用在下一場
+  if (live !== scr.wasLive) $("screen-send").checked = false;   // 每場會議重新決定，不記住（會議真的開始了才清）
+  if (live && !scr.wasLive && scr.open && scr.preview)          // 會議開始後上方區域變矮：開始擷取的按鈕要看得到
+    setTimeout(() => $("scr-start").scrollIntoView({ block: "nearest" }), 50);
+  scr.wasLive = live;
+  if ($("scr-ok").checked && scr.okSend !== send) { $("scr-ok").checked = false; scr.okSend = null; }   // 同意的內容變了：要重新勾
+  $("screen-send").disabled = none || live;
+  $("screen-send-l").title = none ? "不連網時截圖不會送出" : live ? "會議開始前才能決定截圖要不要送出"
+    : "勾選後，會議中擷取的畫面（每輪最多 2 張）會和逐字稿一起送到 Anthropic 分析；沒勾的話截圖只存在這台電腦。要在會議開始前決定";
+  document.title = cap ? "● 擷取畫面中・會議助手" : "會議助手";   // 標題一定含「會議助手」：面板自己的視窗不會被抓
+  $("screen-btn").textContent = cap ? "畫面（擷取中）…" : "畫面…";
+  const box = $("screen"); box.style.display = scr.open ? "block" : "none";
+  if (!scr.open) return;
+  $("scr-where").textContent = !live ? "會議開始後才能開始擷取；可以先選視窗、預覽。"
+    : send ? "這場會議的截圖會在每輪分析時送到 Anthropic（每輪最多 2 張）。"
+    : "這場會議開始時沒有勾選「截圖可以送給 Claude」：截圖只存在這台電腦，不會送出。";
+  $("scr-ok-text").textContent = send ? "我看過預覽了，同意擷取這個視窗，並在這場會議中把截圖送到 Anthropic"
+    : "我看過預覽了，同意擷取這個視窗（截圖存在這台電腦）";
+  $("scr-ok-l").style.display = scr.preview ? "" : "none";
+  for (const id of ["scr-win", "scr-reload", "scr-preview", "scr-c0", "scr-c1", "scr-c2", "scr-c3"]) $(id).disabled = scr.busy;
+  $("scr-preview").textContent = scr.busy ? "處理中…" : "預覽";
+  $("scr-start").textContent = cap ? "換成這個視窗" : "開始擷取";
+  $("scr-start").disabled = scr.busy || !live || !scr.preview || !$("scr-ok").checked;
+  $("scr-stop").style.display = cap ? "" : "none";
+  $("scr-start-note").textContent = !live ? "（會議開始後才能按）" : !scr.preview ? "（先按「預覽」）" : !$("scr-ok").checked ? "（先勾選同意）" : "";
+}
+async function loadWindows() {
+  const sel = $("scr-win"), keep = sel.value;
+  $("scr-err").textContent = "";
+  try { scr.windows = (await api("/api/screen/windows")).windows; } catch (e) { scr.windows = []; $("scr-err").textContent = "列不出視窗：" + e.message; }
+  sel.replaceChildren();
+  if (!scr.windows.length) sel.append(el("option", null, "（沒有可以擷取的視窗）"));
+  for (const w of scr.windows) {
+    const o = el("option", null, `${w.title}　〔${w.exe || "?"}，${w.w}×${w.h}〕`); o.value = w.hwnd; sel.append(o);
+  }
+  if (keep && scr.windows.some((w) => String(w.hwnd) === keep)) sel.value = keep;
+  dropPreview(); syncScreen();
+}
+async function previewScreen() {
+  const hwnd = Number($("scr-win").value);
+  if (!scr.windows.some((w) => w.hwnd === hwnd)) { $("scr-err").textContent = "請先選一個視窗"; return; }
+  const crop = [0, 1, 2, 3].map((i) => Math.min(45, Math.max(0, Math.round(Number($("scr-c" + i).value) || 0))));
+  crop.forEach((v, i) => { $("scr-c" + i).value = v; });
+  scr.busy = true; dropPreview(); $("scr-err").textContent = ""; syncScreen();
+  const my = scr.pvSeq, stale = () => my !== scr.pvSeq || !scr.open;   // 等的時候關了對話框、換了視窗或裁切
+  try {
+    const pv = await api("/api/screen/preview", { hwnd, crop });
+    const drop = () => api("/api/screen/preview/drop", { preview_id: pv.preview_id }).catch(() => {});
+    if (stale()) { drop(); return; }
+    const url = await imgUrl(`/api/screen/preview/${pv.preview_id}`);
+    if (stale()) { URL.revokeObjectURL(url); drop(); return; }
+    scr.url = url; scr.preview = pv;
+    const img = el("img"); img.alt = "預覽";
+    img.onload = () => { if (scr.preview === pv) $("scr-start").scrollIntoView({ block: "nearest" }); };   // 圖出來之後，同意和開始的按鈕要看得到
+    img.src = scr.url;
+    const info = el("div", "n", `${pv.window}・${pv.w}×${pv.h}・${Math.round(pv.bytes / 1024)} KB・送出時每張約 ${pv.tokens.toLocaleString()} tokens`
+      + "。開始之後，畫面換頁、停住 1.5 秒才存一張，兩張至少隔 10 秒；沒變就不存。");
+    $("scr-pv").replaceChildren(img, info, ...pv.notes.map((x) => el("div", "bad", x)));
+  } catch (e) { if (!stale()) { dropPreview(); $("scr-err").textContent = "預覽失敗：" + e.message; } }
+  finally { scr.busy = false; syncScreen(); }
+}
+$("screen-btn").onclick = () => { scr.open = !scr.open; if (scr.open) loadWindows(); else dropPreview(); syncScreen(); };
+$("scr-close").onclick = () => { scr.open = false; dropPreview(); syncScreen(); };
+$("scr-reload").onclick = loadWindows;
+$("scr-preview").onclick = previewScreen;
+$("scr-win").onchange = () => { dropPreview(); syncScreen(); };
+for (let i = 0; i < 4; i++) $("scr-c" + i).oninput = () => { if (scr.preview) { dropPreview(); syncScreen(); } };
+$("scr-ok").onchange = () => { scr.okSend = $("scr-ok").checked ? sendsScreens() : null; syncScreen(); };
+$("screen-send").onchange = syncScreen;
+$("scr-start").onclick = async () => {
+  if (!scr.preview || !$("scr-ok").checked) return;
+  scr.busy = true; syncScreen();
+  try { await api("/api/screen/start", { preview_id: scr.preview.preview_id, agreed: true, send: scr.okSend }); scr.open = false; }
+  catch (e) { $("scr-err").textContent = "無法開始擷取：" + e.message; }
+  dropPreview(); scr.busy = false; syncScreen();
+};
+$("scr-stop").onclick = async () => {
+  try { await api("/api/screen/stop", {}); } catch (e) { showError("無法停止擷取：" + e.message); }
+};
+// 這場會議的截圖：最新一張的縮圖、每一張的時間與有沒有送出；中斷記號（之後的分析不再帶之前的截圖）也列出來
+function sentOf(id) {
+  const u = uses.filter((x) => x.ids.includes(id));
+  const ok = u.filter((x) => x.status === "ok").length, fail = u.filter((x) => x.status === "failed").length;
+  const not = u.filter((x) => x.status === "not_sent").length;
+  return u.length === 0 ? "" : [ok && `送出 ${ok} 輪`, fail && `嘗試送出但失敗 ${fail} 輪`, not && `沒送出 ${not} 輪`].filter(Boolean).join("、");
+}
+async function showShot(id, open) {
+  viewing = id; if (open) renderScreens.open = true;
+  renderScreens();
+  $("screens").scrollIntoView({ block: "nearest" });
+}
+function renderScreens() {
+  const box = $("screens"), list = shots.filter((x) => x.kind === "shot");
+  box.style.display = shots.length ? "block" : "none";
+  if (!shots.length) { box.replaceChildren(); return; }
+  const cur = viewing != null && list.some((x) => x.id === viewing) ? viewing : (list.length ? list[list.length - 1].id : null);
+  const sent = new Set(uses.filter((x) => x.status === "ok").flatMap((x) => x.ids));
+  const old = box.querySelector(".list");   // 重畫前的捲動位置：原本在最下面才跟著捲到最新
+  const atEnd = !old || old.scrollTop + old.clientHeight >= old.scrollHeight - 4, top = old ? old.scrollTop : 0;
+  const d = el("details"); d.open = !!renderScreens.open;
+  d.ontoggle = () => { if (d.open === !!renderScreens.open) return; renderScreens.open = d.open; if (d.open) loadShot(); };   // 上一行設 open 也會觸發一次
+  d.append(el("summary", null, `畫面截圖：${list.length} 張` + (uses.length ? `，${sent.size} 張送給 Claude 看過（${uses.filter((x) => x.status === "ok").length} 輪）` : "")
+    + (viewing != null ? `　正在看 #${cur}` : "")));
+  const pic = el("div"); pic.id = "scr-view"; d.append(pic);
+  const rows = el("div", "list");
+  for (const x of shots) {
+    if (x.kind !== "shot") { rows.append(el("div", "off", `${mmss(x.t)} 中斷：${OFF_WHY[x.reason] || x.reason}（之後的分析不再帶這之前的截圖）`)); continue; }
+    const r = el("div", "s" + (x.id === cur ? " cur" : ""));
+    r.append(el("span", "n", mmss(x.t)), el("span", null, "#" + x.id), el("span", "n", `${x.width}×${x.height}`),
+      el("span", "n", `${Math.max(1, Math.round(x.bytes / 1024))} KB`), el("span", sentOf(x.id) ? "" : "n", sentOf(x.id) || (x.reason === "same" ? "回到之前的畫面" : "")));
+    r.onclick = () => { viewing = x.id === cur && viewing != null ? null : x.id; renderScreens(); };
+    rows.append(r);
+  }
+  d.append(rows); box.replaceChildren(d);
+  rows.scrollTop = atEnd ? rows.scrollHeight : top;
+  if (d.open) loadShot();
+}
+// 正在看的那一張的圖（blob）。編號每場會議都從 1 開始，所以用「會議編號:截圖編號」當鍵；同一張正在下載就等同一個
+let shotKey = null, shotP = null, shotSeq = 0;
+function dropShot() {
+  if (shotP) shotP.then((u) => URL.revokeObjectURL(u), () => {});
+  shotKey = null; shotP = null; shotSeq++;
+  const big = $("shot-big"); big.classList.remove("on"); big.replaceChildren();
+}
+async function loadShot() {
+  const pic = document.getElementById("scr-view"); if (!pic) return;
+  const list = shots.filter((x) => x.kind === "shot");
+  const id = viewing != null && list.some((x) => x.id === viewing) ? viewing : (list.length ? list[list.length - 1].id : null);
+  if (id == null) { pic.replaceChildren(); return; }
+  const key = `${meetingId}:${id}`, seq = ++shotSeq;
+  if (shotKey !== key) {
+    if (shotP) shotP.then((u) => URL.revokeObjectURL(u), () => {});
+    shotKey = key; shotP = imgUrl(`/api/screens/${id}`);
+  }
+  try {
+    const url = await shotP;
+    if (seq !== shotSeq) return;                       // 之後又要看別張（或換了會議）：這一張不顯示
+    const now = document.getElementById("scr-view"); if (!now) return;
+    const img = el("img"); img.src = url; img.alt = "截圖 #" + id; img.title = "點一下放大";
+    img.onclick = () => { const b = el("img"); b.src = url; b.alt = img.alt; $("shot-big").replaceChildren(b); $("shot-big").classList.add("on"); };
+    now.replaceChildren(img);
+  } catch (e) {
+    if (shotKey === key) { shotKey = null; shotP = null; }   // 下次再試
+    if (seq === shotSeq) pic.replaceChildren(el("div", "bad", `#${id} 讀不到：${e.message}`));
+  }
+}
+$("shot-big").onclick = () => { $("shot-big").classList.remove("on"); $("shot-big").replaceChildren(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("shot-big").classList.contains("on")) $("shot-big").onclick(); });
+function markScreened(card, it) {                       // 這則條目所屬的那一輪帶了截圖：標出來
+  if (!card || !it || card.querySelector(".tag.scr")) return;
+  const u = uses.find((x) => x.call_id === it.call_id && x.status === "ok"); if (!u) return;
+  const t = el("span", "tag scr", "這輪有看畫面"); t.title = "這一輪分析時一起送出的截圖：" + u.ids.map((i) => "#" + i).join("、");
+  card.querySelector(".m").insertBefore(t, card.querySelector(".m button.hide"));
+}
+$("proj-btn").onclick = () => { proj.open = !proj.open; proj.error = ""; renderProj(); if (proj.open) loadKnown(); };
+$("pin-btn").onclick = () => $("pin-file").click();
+$("pin-file").onchange = async () => {
+  const files = [...$("pin-file").files]; $("pin-file").value = "";
+  renderPins.ok = false;
+  for (const f of files) {
+    const p = { name: f.name, data: null, info: null, error: "", on: true };
+    pinFiles.push(p); renderPins();
+    try { p.data = await readB64(f); p.info = await api("/api/pins/check", { name: f.name, data: p.data }); }
+    catch (e) { p.error = e.message.replace(f.name + "：", ""); p.data = null; }
+    renderPins();
+  }
+};
+$("analysis").onchange = () => { renderPins(); renderProj(); syncScreen(); };
+$("live").onclick = async () => {
+  // 公司版：這一頁還在錄上一場（畫面上不是那一場）時不能開新的，收音程式也不會收
+  if (COMPANY && recState && REC_STOP.has(recState.state)) { showError("這一頁還在錄上一場：請先按「結束這場錄音」"); return; }
+  showError(""); notice("");
+  const room = (REMOTE && !!$("src-room") && $("src-room").checked) || PC_REC;   // 手機收音：只能單獨選；公司版一律用這個瀏覽器收音
+  const sources = room ? ["room"] : ["sys", "mic"].filter((k) => $("src-" + k).checked);
+  if (!sources.length) { showError("至少要選一個聲音來源"); return; }
+  const cloud = $("analysis").value === "claude";
+  const pins = cloud ? pinFiles.filter((p) => p.on && p.info).map((p) => ({ name: p.name, data: p.data })) : [];
+  if (cloud && pinFiles.some((p) => !p.info && !p.error)) { showError("釘選檔案還在讀取，請稍等"); return; }
+  if (cloud && pinTotal() > PIN_MAX) { showError(`釘選檔案超過上限（約 ${pinTotal().toLocaleString()} tokens），請取消勾選一些`); return; }
+  if (pins.length && !renderPins.ok) { showError("請先看過釘選檔案的內容，勾選「同意送到 Anthropic」"); return; }
+  const useProj = cloud && proj.open;
+  if (useProj && proj.busy) { showError("專案資料夾還在檢查，請稍等"); return; }
+  if (useProj && !proj.summary) { showError("專案資料夾還沒檢查：請按「檢查」並看過要送出的內容，或按「不用專案資料夾」"); return; }
+  if (useProj && !proj.ok) { showError("請先看過專案資料夾每一輪會送出的內容，勾選同意"); return; }
+  const project = useProj ? { path: proj.summary.root, sha: proj.summary.sha } : null;
+  const terms_ = termLines();
+  if (terms_.length && terms.check && (terms.check.error || !terms.check.ok)) { showError("專有名詞：" + termsProblem(terms.check)); return; }
+  $("live").disabled = $("open").disabled = $("start").disabled = true;   // 開始中不能開啟、重播（會把剛開始的會議關掉）
+  const glossary = $("glossary").value || null;
+  const analysis = $("analysis").value;
+  if (!COMPANY) try { localStorage.setItem("glossary", $("glossary").value); localStorage.setItem(DESK ? "desk-analysis" : "analysis", analysis); } catch (e) { /* 存不了就算了 */ }
+  try {
+    const screen_send = cloud && $("screen-send").checked;
+    // 手機收音：收音程式在按下的當下同步開麥克風（iOS 要求），再帶這支手機的串流送開始會議；這一行之前不能有 await
+    if (room) await startRoom({ title: $("title").value, language: $("language").value, glossary, analysis, pins, project, screen_send, terms: terms_ });
+    else await api("/api/live/start", { title: $("title").value, language: $("language").value, sources, glossary, analysis, pins, project, screen_send,
+      terms: terms_ });
+    terms.open = false; renderTerms();
+    notice(""); if (pins.length) { pinFiles = []; renderPins.ok = false; renderPins(); }   // 這場的檔案改在狀態列顯示
+    if (project) { proj.open = false; proj.summary = null; proj.ok = false; renderProj(); }
+  }
+  catch (e) { if (!(room && rec && rec.getState().error)) showError("無法開始會議：" + e.message); }   // 收音列已經寫了原因就不重複
+  finally { $("live").disabled = false; $("open").disabled = $("start").disabled = !$("source").options.length; }
+};
+$("skip").onclick = async () => {
+  if (!confirm("略過還沒辨識的語音，直接從現在開始？被略過的部分仍在錄音檔裡，會後可以補做辨識。")) return;
+  try { await api("/api/live/skip", { meeting_id: meetingId }); } catch (e) { showError("無法略過：" + e.message); }
+};
+$("pause").onclick = async () => {
+  if (ownRoom()) {   // 這支手機錄的這場：交給收音程式，不經過電腦（「繼續收音」要在按下的當下開麥克風）
+    if (REC_WAIT.has(recState.state)) roomResume(); else roomPause();
+    return;
+  }
+  const resume = !!(status && status.paused), btn = $("pause");
+  btn.disabled = true;                                  // 關裝置、開裝置要一下子，避免連按兩次
+  showError("");
+  try { await api(resume ? "/api/live/resume" : "/api/live/pause", { meeting_id: meetingId }); }   // 別台裝置已經換了一場：伺服器回 409，不會動到新的那場
+  catch (e) { showError((resume ? "無法繼續：" : "無法暫停：") + e.message); }
+  finally { btn.disabled = false; }
+};
+// ---- ★ 標記、專有名詞、開啟過去的會議、會後摘要、下載紀錄 ----
+const WHEN = { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" };
+const KEY_CMD = ".venv\\Scripts\\python.exe -m keyring set meeting_tool anthropic_api_key";
+function markVis(on) {
+  $("mark-btn").style.display = $("mark-note").style.display = on ? "" : "none";
+}
+// 逐字稿裡的標記列：插在標記時間之前講完的最後一句後面
+function renderMarks() {
+  const box = $("transcript"), stick = nearBottom(box);
+  box.querySelectorAll(".seg.markrow").forEach((r) => r.remove());
+  const spoken = [...segs.values()].filter((x) => rows.has(x.seg_id)).sort((a, b) => a.t_end - b.t_end);
+  const last = new Map();                               // 同一句後面接了好幾個標記：依序排
+  for (const m of marks) {
+    const row = el("div", "seg markrow");
+    row.append(el("span", "t", mmss(m.t)), el("span", "x", `★${m.n}` + (m.note ? `　備註：${m.note}` : "")));
+    let anchor = null;
+    for (const x of spoken) { if (x.t_end <= m.t) anchor = x; else break; }
+    const key = anchor ? anchor.seg_id : 0, prev = last.get(key);
+    if (prev) prev.after(row);
+    else if (anchor) { const r = rows.get(anchor.seg_id); r.after(row); }
+    else box.prepend(row);
+    last.set(key, row);
+  }
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+async function addMark() {
+  const input = $("mark-note"), btn = $("mark-btn");
+  if (btn.disabled) return;
+  if (ownRoom()) { if (roomMark(input.value.trim())) input.value = ""; return; }   // 這支手機錄的：★ 跟著錄音一起送
+  btn.disabled = true;
+  try { const r = await api("/api/mark", { note: input.value.trim(), meeting_id: meetingId }); input.value = ""; notice(`已標記 ★${r.n} ${mmss(r.t)}`); }
+  catch (e) { showError("無法標記：" + e.message); }
+  finally { btn.disabled = false; }
+}
+$("mark-btn").onclick = addMark;
+$("mark-note").onkeydown = (e) => { if (e.key === "Enter" && !(e.isComposing || e.keyCode === 229)) { e.preventDefault(); addMark(); } };   // 選字時的 Enter 不算（Safari 選完字那一下是 229）
+// 專有名詞：一行一個，存在這台電腦的瀏覽器裡；開始會議時交給辨識（hotwords），會後摘要也照這些寫法
+const terms = { open: false, check: null, seq: 0, timer: 0 };
+try { $("terms").value = localStorage.getItem("terms") || ""; } catch (e) { /* 沒有記住的詞 */ }
+const termLines = () => $("terms").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+const TITLE_SKIP = new Set(["weekly", "sync", "meeting", "review", "update", "demo", "standup", "daily", "monthly", "kickoff",
+  "the", "and", "for", "with", "team", "planning", "retro", "call"]);
+function titleTerms() {                                 // 主題裡像名稱的英文字：只是建議，要使用者按了才加
+  const have = new Set(termLines().map((x) => x.toLowerCase()));
+  const words = $("title").value.match(/[A-Za-z][A-Za-z0-9_.+#-]{2,}/g) || [];
+  return [...new Set(words.filter((w) => !TITLE_SKIP.has(w.toLowerCase()) && !have.has(w.toLowerCase())))].slice(0, 5);
+}
+function termsProblem(c) { return c.tokens > c.max ? `約 ${c.tokens}／${c.max} tokens，太多了，請刪掉一些` : c.error; }
+function renderTerms() {
+  const n = termLines().length, live = liveNow(), btn = $("terms-btn");
+  btn.textContent = n ? `專有名詞（${n}）…` : "專有名詞…";
+  btn.disabled = live;
+  btn.title = live ? "會議進行中不能改（辨識已經在用這場的詞）"
+    : "會前列出人名、產品名、專案代號：辨識時會優先寫成這些寫法，會後摘要也照這些寫法";
+  $("terms-box").style.display = terms.open && !live ? "block" : "none";
+  if (!terms.open) return;
+  const c = terms.check, cnt = $("terms-count");
+  cnt.className = c && (c.error || !c.ok) ? "bad" : "n";
+  cnt.textContent = !n ? "還沒有詞" : !c ? `${n} 個詞，計算長度中…` : c.error || !c.ok ? termsProblem(c)
+    : `${c.terms.length} 個詞，約 ${c.tokens}／${c.max} tokens`;
+  const add = $("terms-title-add"), sug = titleTerms();
+  add.replaceChildren();
+  if (!sug.length) return;
+  add.append("加入主題裡的名稱：");
+  for (const w of sug) {
+    const b = el("button", null, w);
+    b.onclick = () => { const v = $("terms").value.replace(/\s+$/, ""); $("terms").value = (v ? v + "\n" : "") + w; termsChanged(); };
+    add.append(" ", b);
+  }
+}
+function termsChanged() {
+  try { localStorage.setItem("terms", $("terms").value); } catch (e) { /* 存不了就算了 */ }
+  terms.check = null; clearTimeout(terms.timer);
+  const my = ++terms.seq, lines = termLines();
+  renderTerms();
+  if (!lines.length) return;
+  terms.timer = setTimeout(async () => {
+    let r;
+    try { r = await api("/api/terms/check", { terms: lines }); } catch (e) { r = { error: "無法檢查：" + e.message, ok: false, tokens: 0, max: 0 }; }
+    if (my === terms.seq) { terms.check = r; renderTerms(); }
+  }, 400);
+}
+$("terms").oninput = termsChanged;
+$("terms-btn").onclick = () => { terms.open = !terms.open; if (terms.open) termsChanged(); else renderTerms(); };
+$("terms-close").onclick = () => { terms.open = false; renderTerms(); };
+$("title").addEventListener("input", () => { if (terms.open) renderTerms(); });
+if (termLines().length) termsChanged();
+$("open").onclick = async () => {
+  showError(""); notice("");
+  $("live").disabled = $("open").disabled = $("start").disabled = true;   // 開啟中不能再按（連按會看到「正在開始」）
+  try { await api("/api/open", { meeting_id: Number($("source").value) }); }
+  catch (e) { showError("無法開啟：" + e.message); }
+  finally { $("live").disabled = false; $("open").disabled = $("start").disabled = !$("source").options.length; }
+};
+// 會後摘要
+let marks = [], summary = null, after = null, viewMode = false, job = null, jobAt = 0, keyInfo = null, meetMeta = {};
+const jobRunning = () => !!(job && job.state === "running");
+const jobElapsed = () => job ? job.elapsed + (performance.now() - jobAt) / 1000 : 0;
+const hm = (t) => { const s = Math.floor(t || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function sumFailText(st) {
+  st = st || "";
+  if (DESK && st.startsWith("offline:")) return "沒有產生摘要：" + st.slice(8).trim() + "。可以再按一次。";   // 後面那一句就是原因
+  if (DESK && st.startsWith("bad_output:") && deskWhy(st)) return "沒有產生摘要：" + deskWhy(st);
+  if (DESK && st.startsWith("bad_output:")) return `模型的回覆不能用（${st.slice(11).trim().slice(0, 120)}），沒有存成摘要；可以再按一次。`;
+  if (st.startsWith("offline:")) return "連不上 Anthropic，沒有產生摘要；網路恢復後可以再按一次。" + (st.includes("部分費用") ? "串流中途斷掉，可能已產生部分費用。" : "");
+  if (st.startsWith("bad_output:")) return `模型的回覆不能用（${st.slice(11).trim().slice(0, 120)}），沒有存成摘要；可以再按一次（會再付一次費用）。`;
+  return "產生失敗：" + st.replace(/^error:\s*/, "").slice(0, 160);
+}
+function keyChip(box) {
+  const k = keyInfo; if (!k) return;
+  if (!k.configured) {
+    const c = chip("Claude 金鑰", "沒有設定", "bad");
+    c.title = REMOTE ? "會後摘要和 Claude 分析要用：請回到電腦上設定" : "會後摘要和 Claude 分析要用。在終端機（專案資料夾）執行：\n" + KEY_CMD; box.append(c);
+  } else box.append(chip("Claude 金鑰", k.source === "env" ? "已設定（環境變數 ANTHROPIC_API_KEY，優先於認證管理員）" : "已設定（Windows 認證管理員）", "ok"));
+  if (k.host && k.host !== "api.anthropic.com") box.append(chip("Claude", "連到 " + k.host, "warn"));
+}
+function termsChip(box) {
+  let list = []; try { list = JSON.parse(meetMeta.terms || "[]"); } catch (e) { /* 舊會議沒有 */ }
+  if (!list.length) return;
+  const c = chip("專有名詞", `${list.length} 個`); c.title = list.join("\n"); box.append(c);
+}
+function jobChip(box) {
+  if (!jobRunning()) return;
+  box.append(chip("會後摘要", `產生中 ${hm(jobElapsed())}：第 ${job.meeting_id} 場的逐字稿已送到 ${jobWhere()}`, "warn"));
+}
+// 送到哪裡：照伺服器記下的主機寫（s.dest），不用模型名稱猜。沒有這個欄位的是舊版的伺服器，那時只有 Anthropic
+function destName(d) { return DESK && d && d.provider === "gateway" ? `公司的模型服務（${d.host}）` : !d || d.host === "api.anthropic.com" ? "Anthropic" : d.host || "不明的主機"; }
+function destAi(d) { return DESK && d && d.provider === "gateway" ? d.model || "模型" : !d || d.provider === "anthropic" ? "Claude" : d.model || "模型"; }
+function jobWhere() {
+  if (DESK) return `公司的模型服務（${job.host || DESK_INFO.host}，${job.model || DESK_INFO.sum}）`;   // 沒有「預設是 Anthropic」這回事
+  const host = job.host || "api.anthropic.com";
+  return (host === "api.anthropic.com" ? "Anthropic" : host) + (job.model ? `（${job.model}）` : "");
+}
+function renderAfter() {
+  const a = after;
+  $("after").classList.toggle("on", !!a);
+  if (!a) return;
+  const d = a.started_at ? new Date(a.started_at) : null;
+  const how = DESK ? (a.dest ? `開會時用 ${destAi(a.dest)} 分析` : "開會時只辨識") : COMPANY ? "只做逐字稿"
+    : a.mode === "replay" ? (a.replay_of ? `重播自 #${a.replay_of}` : "重播") : a.dest || (a.llm || "").startsWith("claude-") ? `開會時用 ${destAi(a.dest)} 分析`
+    : a.llm === "none" ? "開會時不連網" : a.mode === "custom" ? "匯入的會議" : "";
+  $("after-info").textContent = [`#${a.meeting_id} ${a.title || "（沒有標題）"}`, d ? d.toLocaleString("zh-TW", WHEN) : "",
+    a.duration ? `${Math.max(1, Math.round(a.duration / 60))} 分鐘` : "", how].filter(Boolean).join(" · ");
+  const has = !!(summary && summary.data), mine = !!job && job.meeting_id === a.meeting_id;
+  const sb = $("sum-btn");
+  sb.textContent = has ? "重新產生會後摘要…" : "產生會後摘要…";
+  sb.disabled = !!a.reason || jobRunning() || sumDlg.open;
+  sb.classList.toggle("primary", !has);
+  sb.title = a.reason || (jobRunning() ? "已經有一份會後摘要在產生"
+    : DESK ? `把整場逐字稿送給公司的模型${DESK_INFO.sum ? `（${DESK_INFO.sum}）` : ""}整理；按了會先顯示要送出的內容`
+    : "把整場逐字稿送給 Claude Opus 整理；按了會先顯示要送出的內容和預估費用");
+  $("copy-btn").disabled = !has;
+  $("sum-prog").textContent = !jobRunning() ? "" : mine
+    ? `產生中 ${hm(jobElapsed())}：` + (job.phase === "writing" ? `正在寫（約 ${(job.chars || 0).toLocaleString()} 字）` : DESK ? "模型正在思考…" : "Claude 正在思考…")
+    : `第 ${job.meeting_id} 場的會後摘要產生中（${hm(jobElapsed())}）`;
+  let note = a.reason || "", bad = false;
+  if (!note && !jobRunning()) {
+    const err = summary && summary.last_error;
+    if (job && mine && job.state === "failed") { note = sumFailText(job.message); bad = true; }
+    else if (err) { note = "上一次沒有產生成功：" + sumFailText(err.status) + (err.cost && !DESK ? `（這次花費 $${err.cost.toFixed(2)}）` : ""); bad = true; }
+    else if (summary && summary.interrupted) { note = DESK ? DESK_SUM_INTERRUPTED : "上一次產生沒有留下結果（程式中途被關掉，或還在命令列產生中），可能已產生部分費用；可以再按一次。"; bad = true; }
+  }
+  const n = $("after-note"); n.textContent = note; n.className = bad ? "bad" : "n";
+}
+setInterval(() => { if (jobRunning()) { renderAfter(); renderStatus(); } }, 1000);
+function timeBtns(ids) {                                // 每則後面最多 3 個時間，點了捲到逐字稿那一句
+  const list = [...new Set(ids || [])].map((id) => segs.get(id)).filter(Boolean).sort((a, b) => a.t_start - b.t_start);
+  const out = list.slice(0, 3).map((sg) => { const b = el("button", null, mmss(sg.t_start)); b.title = sg.text; b.onclick = () => jumpTo(sg.seg_id); return b; });
+  if (list.length > 3) out.push(el("span", "n", `+${list.length - 3}`));
+  return out;
+}
+function smItem(parts, ids) { const d = el("div", "it"); d.append(...parts, " ", ...timeBtns(ids)); $("summary-body").append(d); }
+function renderSummary() {
+  const sec = $("summary"), body = $("summary-body"), data = summary && summary.data, closed = !pref("show-summary", true);
+  sec.classList.toggle("on", !!data); sec.classList.toggle("closed", closed);
+  $("blocks").classList.toggle("sum", !!data); $("blocks").classList.toggle("sumclosed", !!data && closed);
+  $("blocks").classList.toggle("noitems", items.size === 0);
+  body.replaceChildren();
+  if (!data) { $("summary-count").textContent = ""; $("sum-meta").textContent = $("sum-stale").textContent = ""; return; }
+  $("summary-count").textContent = closed ? "（已收合，點一下展開）" : "";
+  const h = (t) => body.append(el("h3", null, t)), none = () => body.append(el("div", "empty", "沒有"));
+  if (data.overview.length) { h("重點摘要"); data.overview.forEach((x) => smItem([x.text], x.segs)); }
+  h("決議"); if (!data.decisions.length) none();
+  data.decisions.forEach((x) => smItem([el("span", "tg" + (x.certainty === "firm" ? " firm" : ""), x.certainty === "firm" ? "明確" : "可能"), x.text], x.segs));
+  h("待辦"); if (!data.todos.length) none();
+  data.todos.forEach((x) => smItem([`${x.owner || "（沒有明說是誰）"}：${x.task}` + (x.due ? `，期限：${x.due}` : "")], x.segs));
+  if (data.open_questions.length) { h("還沒有結論的問題"); data.open_questions.forEach((x) => smItem([x.text], x.segs)); }
+  if (marks.length) {                                   // 每一個 ★ 都列：按下的時間、備註，再接摘要寫的說明（和匯出一樣）
+    h("★ 你標記的時刻");
+    const written = new Map(data.marks.map((x) => [x.n, x]));
+    for (const m of marks) {
+      const w = written.get(m.n), head = `★${m.n} ${mmss(m.t)}` + (m.note ? `　備註：${m.note}` : "");
+      if (w) smItem([el("b", null, head), "　" + w.text], w.segs);
+      else smItem([el("b", null, head), el("span", "empty", "　（摘要沒有寫到這個標記）")], []);
+    }
+  }
+  if (data.topics.length) {
+    h("內容（依時間）");
+    for (const tp of data.topics) {
+      const t = el("h4"), b = el("button", null, mmss(tp.t)); b.title = "捲到逐字稿的這一段"; b.onclick = () => jumpTo(tp.start_seg);
+      t.append(b, " " + tp.title); body.append(t);
+      tp.points.forEach((x) => smItem([x.text], x.segs));
+    }
+  }
+  if (data.spelling.length) { h("可能聽錯的詞"); data.spelling.forEach((x) => smItem([`逐字稿寫「${x.heard}」，摘要寫成「${x.written}」`], x.segs)); }
+  if (data.transcript_notes.length) { h("逐字稿的狀況"); data.transcript_notes.forEach((x) => smItem([x.text], x.segs)); }
+  const dropped = Object.values(summary.dropped || {}).reduce((a, b) => a + b, 0), origin = summary.origin || "claude";
+  const made = summary.created_at ? new Date(summary.created_at).toLocaleString("zh-TW", WHEN) : "";
+  const cost = origin.startsWith("recorded:") ? `沿用第 ${origin.split(":")[1]} 場的紀錄（重播不計費）`
+    : summary.cost == null ? "花費無法計算" : "$" + summary.cost.toFixed(2);
+  const m = $("sum-meta");
+  m.textContent = [summary.model, summary.version, summary.effort, DESK ? "" : cost, made, dropped ? `有 ${dropped} 則找不到出處或不合規則，已略過` : ""].filter(Boolean).join(" · ");
+  m.title = (summary.note ? "這次的備註：" + summary.note + "\n" : "") + (dropped ? "略過的原因：" + JSON.stringify(summary.dropped) : "");
+  $("sum-stale").textContent = summary.stale ? "這份摘要產生之後，逐字稿或 ★ 標記有變動（例如補做了辨識），可以重新產生。" : "";
+}
+$("summary-head").onclick = () => { savePref("show-summary", !pref("show-summary", true)); renderSummary(); };
+// 「產生會後摘要」對話框：先看要送出什麼、估計多少錢，按了才送
+const sumDlg = { open: false, est: null, busy: false, mid: null, err: "", seq: 0 };
+async function openSumDlg() {
+  if (!after) return;
+  Object.assign(sumDlg, { open: true, est: null, busy: false, mid: after.meeting_id, err: "" });
+  $("sum-ok").checked = false;
+  const my = ++sumDlg.seq;
+  renderSumDlg(); renderAfter();
+  try { const e = await api(`/api/meetings/${sumDlg.mid}/summary/estimate`); if (my === sumDlg.seq && sumDlg.open) sumDlg.est = e; }
+  catch (e) { if (my === sumDlg.seq) sumDlg.err = "無法估計：" + e.message; }
+  renderSumDlg();
+  $("sum-dlg").scrollIntoView({ block: "nearest" });
+}
+function closeSumDlg() { sumDlg.open = false; sumDlg.est = null; sumDlg.seq++; renderSumDlg(); renderAfter(); }
+function renderSumDlg() {
+  const e = sumDlg.est, what = $("sum-what"), keyBox = $("sum-key");
+  $("sum-dlg").style.display = sumDlg.open ? "block" : "none";
+  if (!sumDlg.open) return;
+  $("sum-where").textContent = `第 ${sumDlg.mid} 場`;
+  what.replaceChildren(); keyBox.replaceChildren(); $("sum-warn").textContent = $("sum-cost").textContent = "";
+  $("sum-err").textContent = sumDlg.err || (e && e.reason) || "";
+  $("sum-ok-l").style.display = e && e.needs_consent ? "" : "none";
+  $("sum-go").textContent = sumDlg.busy ? "送出中…" : "開始產生";
+  if (!e) { what.append(el("div", "n", sumDlg.err ? "" : "計算要送出的內容…")); $("sum-go").disabled = true; return; }
+  const ant = e.host === "api.anthropic.com", es = e.estimate, parts = ["主題"];
+  if (e.terms) parts.push(`專有名詞 ${e.terms} 個`);
+  parts.push(`逐字稿 ${es.segments.toLocaleString()} 句（約 ${es.chars.toLocaleString()} 字）`);
+  if (e.marks) parts.push(`★ 標記 ${e.marks} 個和備註`);
+  if (e.questions) parts.push(`你在會議中問的 ${e.questions} 個問題`);
+  parts.push("下面的備註（有填的話）");
+  what.append(el("div", null, DESK ? `會送到 ${e.host}（公司的模型服務，${e.model}）：${parts.join("、")}。`
+    : `會送到 ${e.host}（${ant ? "Anthropic，" : ""}${e.model}）：${parts.join("、")}。`),
+    el("div", "n", DESK ? "不會送出：錄音、面板上的提示、重點彙整、翻譯、提問的回答。"
+      : "不會送出：錄音、截圖、釘選檔案、專案資料夾、面板上的提示、重點彙整、翻譯、提問的回答。"));
+  if (es.masked) what.append(el("div", "warn", `有 ${es.masked} 處疑似含密碼或金鑰（逐字稿的句子、★ 的備註、提問），已換成說明、不會送出（只認得常見的格式）。`));
+  if (!ant && !DESK) what.append(el("div", "bad", `模型連到的是 ${e.host}，不是 Anthropic 的主機。`));
+  if (e.todo_sec) $("sum-warn").textContent = `這場還有約 ${e.todo_sec} 秒的錄音沒辨識，建議先補做辨識，摘要才完整。`;
+  $("sum-cost").textContent = DESK ? DESK_SUM_TIME
+    : `預估 $${es.usd_low.toFixed(2)}–${es.usd_high.toFixed(2)}，約 1 到 4 分鐘；實際花費以 Anthropic 回報的用量為準。每按一次就付一次。`;
+  const noKey = !(e.key && e.key.configured);
+  if (DESK) { if (noKey) keyBox.append(el("span", "bad", DESK_SETUP_TIP)); } else   // 小程式版的金鑰用設定精靈存，沒有可以複製的指令
+  if (noKey && REMOTE) keyBox.append(el("span", "bad", "還沒有在電腦上設定 Claude 金鑰：請回到電腦設定之後再產生摘要。"));   // 手機上沒有終端機
+  else if (noKey) {
+    const b = el("button", null, "複製指令"); b.onclick = () => copyText(KEY_CMD, b);
+    keyBox.append(el("span", "bad", "沒有設定 Claude 金鑰。在終端機（專案資料夾）執行："), el("code", null, KEY_CMD), " ", b);
+  }
+  $("sum-go").disabled = sumDlg.busy || noKey || !!e.reason || jobRunning() || (e.needs_consent && !$("sum-ok").checked);
+}
+$("sum-ok").onchange = renderSumDlg;
+$("sum-btn").onclick = openSumDlg;
+$("sum-cancel").onclick = closeSumDlg;
+$("sum-go").onclick = async () => {
+  const e = sumDlg.est; if (!e || sumDlg.busy) return;
+  sumDlg.busy = true; sumDlg.err = ""; renderSumDlg();
+  try {
+    await api(`/api/meetings/${sumDlg.mid}/summary`, { note: $("sum-note").value, content_hash: e.content_hash,
+      consent: !!(e.needs_consent && $("sum-ok").checked), host: e.host, model: e.model });
+    $("sum-note").value = ""; sumDlg.busy = false; closeSumDlg();
+  } catch (err) {
+    sumDlg.busy = false; sumDlg.err = "沒有送出：" + err.message;
+    if (/變了/.test(err.message)) { const keep = sumDlg.err; await openSumDlg(); sumDlg.err = keep; }   // 內容變了：重新顯示要送出的內容
+    renderSumDlg();
+  }
+};
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+    if (btn) { const t = btn.textContent; btn.textContent = "已複製"; setTimeout(() => { btn.textContent = t; }, 1500); }
+    return true;
+  } catch (e) { return false; }
+}
+$("copy-btn").onclick = async () => {
+  if (!after) return;
+  const box = $("copy-box"); box.style.display = "none";
+  try {
+    const r = await api(`/api/meetings/${after.meeting_id}/export?part=summary`);
+    if (!r.text) { notice("這場還沒有會後摘要"); return; }
+    if (!(await copyText(r.text, $("copy-btn")))) {
+      box.value = r.text; box.style.display = "block"; box.focus(); box.select();
+      notice(REMOTE ? "瀏覽器不讓程式直接複製：請長按下面的文字，選「全選」再「拷貝」" : "瀏覽器不讓程式直接複製，請按 Ctrl+C");
+    }
+  } catch (e) { showError("無法複製：" + e.message); }
+};
+$("exp-btn").onclick = async () => {
+  if (!after) return;
+  const btn = $("exp-btn"); btn.disabled = true;
+  try {
+    const r = await api(`/api/meetings/${after.meeting_id}/export?transcript=${$("exp-tr").checked ? 1 : 0}&items=${$("exp-items").checked ? 1 : 0}`);
+    const url = URL.createObjectURL(new Blob([r.text], { type: "text/markdown;charset=utf-8" }));
+    const a = el("a"); a.href = url; a.download = r.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    notice(`已下載「${r.name}」（在瀏覽器的下載資料夾）`);
+  } catch (e) { showError("無法下載紀錄：" + e.message); }
+  finally { btn.disabled = false; }
+};
+$("exp-tr").checked = pref("exp-transcript", true); $("exp-items").checked = pref("exp-items", false);
+$("exp-tr").onchange = () => savePref("exp-transcript", $("exp-tr").checked);
+$("exp-items").onchange = () => savePref("exp-items", $("exp-items").checked);
+$("start").onclick = async () => {
+  showError("");
+  $("live").disabled = $("open").disabled = $("start").disabled = true;   // 開始中不能再按（連按會看到「正在開始」）
+  try { await api("/api/replay", { source: Number($("source").value), speed: Number($("speed").value) }); }
+  catch (e) { showError("無法開始重播：" + e.message); }
+  finally { $("live").disabled = false; $("open").disabled = $("start").disabled = !$("source").options.length; }
+};
+$("stop").onclick = async () => {
+  if (ownRoom(REC_STOP)) { roomEnd(); return; }   // 這支手機錄的：手機送完剩下的錄音、送出「結束」，電腦收到就結束
+  try { if (await stopMeeting(meetingId)) setTimeout(() => { loadMeetings(); loadUnfinished(); }, 3000); } catch (e) { showError("無法停止：" + e.message); }
+};
+$("recap-head").onclick = () => { savePref("show-recap", !pref("show-recap", true)); renderRecap(); };
+$("ask").oninput = renderAsk;
+$("askrow").onsubmit = async (e) => {
+  e.preventDefault();
+  const input = $("ask"), text = input.value.trim();
+  if (!text || !canAsk()) return;
+  $("ask-btn").disabled = true;
+  if (await sendAsk(text)) input.value = "";
+  renderAsk(); input.focus();
+};
+$("tech").checked = pref("show-tech", true);
+$("blocks").classList.toggle("notech", !$("tech").checked);
+$("tech").onchange = () => { $("blocks").classList.toggle("notech", !$("tech").checked); savePref("show-tech", $("tech").checked); };
+$("zh").checked = pref("show-zh", true);
+document.body.classList.toggle("nozh", !$("zh").checked);
+$("zh").onchange = () => { document.body.classList.toggle("nozh", !$("zh").checked); savePref("show-zh", $("zh").checked); };
+// 遠端（手機、平板）第一次和電腦一樣預設「Claude 分析＋翻譯」（旁邊的說明寫出逐字稿會送到 Anthropic）
+// 記著的選擇這裡不認得（別的版本才有的）：改成不連網，不能悄悄變回 Claude
+try { const a = localStorage.getItem("analysis"); if (a) $("analysis").value = a === "claude" ? a : "none"; } catch (e) { /* 用預設 */ }
+if (COMPANY) { $("analysis").value = "none"; $("glossary").value = ""; }   // 公司版只做逐字稿：不分析、不用名詞表，也不記這兩個選擇
+if (DESK) deskForm();   // 小程式版：分析的選項換成公司的模型，沒有的功能收起來
+renderPins(); renderProj(); syncScreen();
+$("showhidden").onchange = () => { document.body.classList.toggle("showhidden", $("showhidden").checked); counts(); };
+
+function loadGlossaries() {
+  api("/api/glossaries").then((names) => {
+    let keep = "llm"; try { keep = localStorage.getItem("glossary") ?? "llm"; } catch (e) { /* 用預設 */ }
+    for (const n of names) { const o = el("option", null, n); o.value = n; $("glossary").append(o); }
+    if (keep === "" || names.includes(keep)) $("glossary").value = keep;
+  }).catch(() => { /* 沒有名詞表也能開會 */ });
+}
+
+if (REMOTE) startRemote();   // 手機、平板：通行碼向伺服器拿，收音程式和手機版面另外載入
+else if (COMPANY) startCompany();   // 公司版：通行碼貼在頁面上，不問金鑰、不找伺服器的收音裝置、不讀名詞表
+else if (!TOKEN) {
+  showError("網址裡沒有通行碼。請用程式啟動時印出的完整網址開啟（每次啟動都會換一組）。");
+  $("start").disabled = true; $("live").disabled = true; $("open").disabled = true; renderStatus();
+} else {
+  renderStatus(); connect();
+  api("/api/key").then((k) => { keyInfo = k; renderStatus(); }).catch(() => { /* 狀態列不顯示金鑰 */ });
+  loadMeetings().catch((e) => showError("讀不到會議清單：" + e.message));
+  loadUnfinished().catch((e) => showError("讀不到未完成的會議：" + e.message));
+  api("/api/devices").then(applyDevices).catch(() => { /* 偵測不到就照預設，開始時會再找一次 */ });
+  loadGlossaries();
+}
+</script>
+</body>
+</html>
