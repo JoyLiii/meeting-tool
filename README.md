@@ -1,5 +1,24 @@
 # 會議助手（meeting-tool）
 
+開會時放在旁邊的 Windows 工具：在自己的電腦上把會議轉成逐字稿，再由 LLM 提示重點、解釋名詞、翻譯英文、回答提問。
+
+![示範：逐字稿逐句出現，名詞小卡顯示說明，程式中斷後補做辨識](docs/demo.gif)
+
+<sub>會議中的部分是 3 倍速。對話是虛構的，聲音是語音合成；文字是 Breeze-ASR-25 辨識的結果，出字的快慢照實測的中位數重現。這一場選「不連網」，所以沒有提示和翻譯。</sub>
+
+- **語音辨識**：Breeze-ASR-25，在本機的 NVIDIA 顯示卡執行，錄音不上傳。選用 Claude 分析時，逐字稿會送到 Anthropic。
+- **中斷保護**：錄音邊收邊寫進硬碟，程式中途被關掉，重新開啟後可以補做辨識（測試中）。
+- **重播**：分析的輸入與輸出都存檔，同一場會議可以不連網重播。
+
+| 項目 | 結果 | 測試條件 |
+|---|---|---|
+| 英文詞錯誤率 | 9.6%；不計口頭語、統一數字寫法後 7.0% | MIT 6.006 第 1 講，45 分 38 秒，對照人工字幕 5,697 詞 |
+| 說完到出字 | 中位數 1.07 秒，95% 在 1.40 秒內 | 同一段錄音，模擬即時辨識 |
+
+中文還沒有用真人錄音測過錯誤率。
+
+---
+
 **English summary.** A Windows tool that listens to a meeting or lecture and shows, in a browser panel on the same PC: a live transcript, hints and term cards, Chinese translation of English sentences, Q&A, periodic recaps, an after-meeting summary and a Markdown export.
 
 - **Home version**: speech recognition runs locally (Breeze-ASR-25 on an NVIDIA GPU); analysis uses the Claude API with your own key.
