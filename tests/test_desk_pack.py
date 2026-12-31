@@ -89,6 +89,35 @@ def test_a_lock_file_is_taken_when_there_is_one(tmp_path):
     assert (tmp_path / "out" / "uv.lock").read_text(encoding="utf-8") == "version = 1\n"
 
 
+def test_the_python_version_file_is_taken_when_there_is_one(tmp_path):
+    """.python-version 指定用哪一版 Python 安裝（漏打 --python 3.12 時 uv 也會照它選）：有就帶，內容原樣。"""
+    root = fake_project(tmp_path)
+    pack.pack(tmp_path / "without", root)
+    assert not (tmp_path / "without" / ".python-version").exists()      # 沒有就不帶，也不會因此失敗
+    (root / ".python-version").write_bytes(b"3.12\n")
+    take, _ = pack.pack(tmp_path / "out", root)
+    assert (tmp_path / "out" / ".python-version").read_bytes() == b"3.12\n"
+    assert ".python-version" in [p.as_posix() for p in take]
+
+
+def test_the_project_pins_python_3_12_for_the_install():
+    """專案指定的 Python 和 desk-start.cmd、README.md、pyproject.toml 寫的安裝指令是同一版（只看內容，不看換行）。"""
+    assert (ROOT / ".python-version").read_text(encoding="ascii").split() == ["3.12"]
+    cmd = "uv sync --only-group desk --python 3.12"
+    for name in ("desk-start.cmd", "README.md", "pyproject.toml"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert cmd in text, name
+        # 每一處安裝指令都指定了版本（要改 Python 的版本，這幾個檔和 .python-version 要一起改）
+        assert text.count("uv sync --only-group desk") == text.count(cmd), name
+
+
+def test_the_tests_run_on_the_python_the_install_asks_for():
+    """安裝指令指定的版本，就是跑測試的版本。換了 Python 之後這裡會錯：.python-version、
+    desk-start.cmd、README.md、pyproject.toml 裡的 3.12 要跟著一起改。"""
+    pinned = (ROOT / ".python-version").read_text(encoding="ascii").strip()
+    assert pinned == f"{sys.version_info[0]}.{sys.version_info[1]}", "安裝指令指定的 Python 和跑測試的不是同一版"
+
+
 def test_refuses_a_destination_inside_the_project_or_with_things_in_it(tmp_path):
     root = fake_project(tmp_path)
     before = files_in(root)

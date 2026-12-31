@@ -140,7 +140,7 @@ class Reply:
 
 
 # ---- 叫使用者重新設定時寫的指令 ----
-# 公司的電腦上套件只裝在專案資料夾的 .venv 裡（uv sync --only-group desk），所以不能寫 python -m meeting_tool.desk：
+# 公司的電腦上套件只裝在專案資料夾的 .venv 裡（uv sync --only-group desk --python 3.12），所以不能寫 python -m meeting_tool.desk：
 # 那會用到系統的 Python（沒有這些套件，或根本沒有 python 這個指令）。desk-start.cmd 用的是 .venv 裡的那一個，
 # 後面的選項會原樣交給程式。寫成 .\ 開頭：命令提示字元和 PowerShell 都能照打。
 SETUP_CMD = ".\\desk-start.cmd --setup"

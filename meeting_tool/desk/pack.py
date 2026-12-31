@@ -11,7 +11,7 @@
 只複製清單上的東西：
 - meeting_tool/ 裡的程式檔（.py、.html、.js、.txt、.onnx；不含 __pycache__，別種檔案一律不帶）；
 - pyproject.toml、desk-start.cmd、desk.example.json、README.md、ARCHITECTURE.md、LICENSE、THIRD_PARTY_NOTICES.md；
-  有 uv.lock 的話也帶。
+  有 uv.lock、.python-version 的話也帶。
 其他的（data/、.venv/、models/、.git/、tests/、任何別的資料夾和檔案）都不會被讀、也不會被複製。
 
 只用標準函式庫；不讀設定、不碰金鑰、不連網。目的地要是還不存在或空的資料夾，而且不能在專案資料夾裡面。
@@ -29,7 +29,7 @@ SUFFIXES = (".py", ".html", ".js", ".txt", ".onnx")       # meeting_tool/ 裡只
 SKIP_DIRS = ("__pycache__",)
 FILES = ("pyproject.toml", "desk-start.cmd", "desk.example.json", "README.md", "ARCHITECTURE.md", "LICENSE",
          "THIRD_PARTY_NOTICES.md")
-OPTIONAL = ("uv.lock",)                                   # 有才帶：照它裝的話，裝到的版本和已驗證的一樣
+OPTIONAL = ("uv.lock", ".python-version")                # 有才帶：安裝時 uv 照 uv.lock 選套件的版本、照 .python-version 選 Python 的版本
 
 DONE = "已複製 {n} 個檔案到：{dest}"
 NEXT = "把這個資料夾帶到公司的開會電腦，照裡面 README.md「公司小程式版」的第 1 步安裝。"

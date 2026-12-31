@@ -21,7 +21,7 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27"]
 # 公司小程式版從原始碼執行時要裝的套件，就這些（沒有 anthropic、faster-whisper、顯示卡的函式庫）。
-# 只裝這一組：uv sync --only-group desk。平常的 uv sync、uv sync --group desk、pip install . 會把上面 dependencies 的全部裝進去
+# 只裝這一組：uv sync --only-group desk --python 3.12。平常的 uv sync、uv sync --group desk、pip install . 會把上面 dependencies 的全部裝進去
 # （包括 Claude 的套件和好幾 GB 的顯示卡函式庫）。
 desk = [
     "fastapi>=0.115", "uvicorn[standard]>=0.32", "numpy>=2.0", "av>=14", "onnxruntime>=1.20",
