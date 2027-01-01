@@ -47,6 +47,16 @@ The file is an unmodified copy (SHA-256
 
     (same permission notice and disclaimer as printed above)
 
+### Talk shown in the demo animation
+
+File: `docs/demo-analysis.gif`
+Shows a machine transcript, a Chinese translation and hints generated from five minutes of
+"Making of GoDoctor: an MCP server for Go development" by Daniela Petruzalek, FOSDEM 2026,
+https://archive.fosdem.org/2026/schedule/event/3BD3Z9-making_of_godoctor_an_mcp_server_for_go_development/ .
+The recording is licensed under Creative Commons Attribution 2.0 Belgium
+(https://creativecommons.org/licenses/by/2.0/be/deed.en). The transcript contains recognition errors
+and is not the speaker's own text. The speaker and FOSDEM have not endorsed this project.
+
 ## 2. Not included: Python packages you install yourself
 
 Nothing below is distributed with this repository. Installing them means accepting their licences.
